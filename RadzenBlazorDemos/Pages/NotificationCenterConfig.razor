@@ -1,0 +1,50 @@
+@inject NotificationService NotificationService
+
+<RadzenCard Variant="Variant.Outlined" class="rz-p-0">
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" class="rz-px-4 rz-py-2 rz-border-bottom">
+        <RadzenText TextStyle="TextStyle.Subtitle1" class="rz-m-0">Orders</RadzenText>
+        <RadzenNotificationCenter />
+    </RadzenStack>
+    <RadzenStack Orientation="Orientation.Horizontal" Wrap="FlexWrap.Wrap" Gap="0.5rem" class="rz-p-4">
+        <RadzenButton Text="Print label" Icon="print" Click="@PrintLabel" />
+        <RadzenButton Text="Printer offline" Icon="print_disabled" ButtonStyle="ButtonStyle.Danger" Click="@PrinterOffline" />
+        <RadzenButton Text="Delete order" Icon="delete" ButtonStyle="ButtonStyle.Warning" Click="@DeleteOrder" />
+        <RadzenButton Text="Order shipped" Icon="local_shipping" ButtonStyle="ButtonStyle.Info" Click="@OrderShipped" />
+        <RadzenButton Text="Saved (toast only)" Icon="save" ButtonStyle="ButtonStyle.Success" Variant="Variant.Outlined" Click="@Saved" />
+    </RadzenStack>
+</RadzenCard>
+
+<EventConsole @ref="@console" />
+
+@code {
+    EventConsole console;
+    int orderNumber = 10248;
+
+    void PrintLabel() => NotificationService.Notify(NotificationSeverity.Success, "Label printed", $"Order {orderNumber++} was sent to PRN-04.");
+
+    void PrinterOffline() => NotificationService.Notify(NotificationSeverity.Error, "Printer is offline", "Could not reach PRN-04. Check the cable and try again.", 6000);
+
+    void DeleteOrder() => NotificationService.Notify(NotificationSeverity.Warning, "Order was not deleted", "It is still referenced by 2 shipments.", 6000);
+
+    void OrderShipped()
+    {
+        var order = orderNumber++;
+        NotificationService.Notify(new NotificationMessage
+        {
+            Severity = NotificationSeverity.Info,
+            Summary = "Order shipped",
+            Detail = $"Order {order} left the warehouse. Click to open it.",
+            Duration = 4000,
+            Payload = order,
+            Click = message => console.Log($"Open order {message.Payload}")
+        });
+    }
+
+    void Saved() => NotificationService.Notify(new NotificationMessage
+    {
+        Severity = NotificationSeverity.Success,
+        Summary = "Saved",
+        Detail = "This confirmation is not kept in the notification center.",
+        KeepInHistory = false
+    });
+}
