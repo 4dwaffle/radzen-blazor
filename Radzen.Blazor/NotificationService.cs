@@ -3,6 +3,7 @@ using Radzen.Blazor;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Text;
 
 namespace Radzen
@@ -33,9 +34,157 @@ namespace Radzen
         {
             ArgumentNullException.ThrowIfNull(message);
 
+            AddToHistory(message);
+
             if (!Messages.Contains(message))
             {
                 Messages.Add(message);
+            }
+        }
+
+        private readonly List<NotificationHistoryItem> history = new List<NotificationHistoryItem>();
+        private readonly object historyLock = new object();
+        private int maxHistoryItems = 50;
+
+        /// <summary>
+        /// Occurs when the notification history changes.
+        /// </summary>
+        public event Action? HistoryChanged;
+
+        /// <summary>
+        /// Gets or sets the maximum number of items kept in <see cref="History" />. The oldest items are removed first. Set to 0 to disable the history.
+        /// </summary>
+        /// <value>The maximum number of history items. Default is 50.</value>
+        public int MaxHistoryItems
+        {
+            get => maxHistoryItems;
+            set
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(value);
+
+                lock (historyLock)
+                {
+                    maxHistoryItems = value;
+                    TrimHistory();
+                }
+
+                HistoryChanged?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Gets the notifications shown so far, newest first. Identical notifications are merged into one item.
+        /// </summary>
+        public IReadOnlyList<NotificationHistoryItem> History
+        {
+            get
+            {
+                lock (historyLock)
+                {
+                    return history.ToArray();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gets the number of unread history items.
+        /// </summary>
+        public int UnreadCount
+        {
+            get
+            {
+                lock (historyLock)
+                {
+                    return history.Count(item => !item.IsRead);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Marks all history items as read.
+        /// </summary>
+        public void MarkAllAsRead()
+        {
+            lock (historyLock)
+            {
+                foreach (var item in history)
+                {
+                    item.IsRead = true;
+                }
+            }
+
+            HistoryChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Removes all items from the history.
+        /// </summary>
+        public void ClearHistory()
+        {
+            lock (historyLock)
+            {
+                history.Clear();
+            }
+
+            HistoryChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Removes the specified item from the history.
+        /// </summary>
+        /// <param name="item">The history item.</param>
+        public void RemoveFromHistory(NotificationHistoryItem item)
+        {
+            ArgumentNullException.ThrowIfNull(item);
+
+            lock (historyLock)
+            {
+                history.Remove(item);
+            }
+
+            HistoryChanged?.Invoke();
+        }
+
+        private void AddToHistory(NotificationMessage message)
+        {
+            if (!message.KeepInHistory)
+            {
+                return;
+            }
+
+            lock (historyLock)
+            {
+                if (maxHistoryItems == 0)
+                {
+                    return;
+                }
+
+                var now = DateTimeOffset.Now;
+                var existing = history.FirstOrDefault(item => item.IsSameAs(message));
+                if (existing != null)
+                {
+                    history.Remove(existing);
+                    existing.Message = message;
+                    existing.LastOccurred = now;
+                    existing.Count++;
+                    existing.IsRead = false;
+                    history.Insert(0, existing);
+                }
+                else
+                {
+                    history.Insert(0, new NotificationHistoryItem(message, now));
+                    TrimHistory();
+                }
+            }
+
+            HistoryChanged?.Invoke();
+        }
+
+        private void TrimHistory()
+        {
+            if (history.Count > maxHistoryItems)
+            {
+                history.RemoveRange(maxHistoryItems, history.Count - maxHistoryItems);
             }
         }
 
@@ -78,11 +227,54 @@ namespace Radzen
                 Payload = payload
             };
 
-            if (!Messages.Contains(newMessage))
-            {
-                Messages.Add(newMessage);
-            }
+            Notify(newMessage);
         }
+    }
+
+    /// <summary>
+    /// A notification kept in <see cref="NotificationService.History" />.
+    /// </summary>
+    public class NotificationHistoryItem
+    {
+        internal NotificationHistoryItem(NotificationMessage message, DateTimeOffset occurred)
+        {
+            Message = message;
+            FirstOccurred = occurred;
+            LastOccurred = occurred;
+            Count = 1;
+        }
+
+        /// <summary>
+        /// Gets the latest occurrence of the notification.
+        /// </summary>
+        public NotificationMessage Message { get; internal set; }
+
+        /// <summary>
+        /// Gets the time the notification was first shown.
+        /// </summary>
+        public DateTimeOffset FirstOccurred { get; }
+
+        /// <summary>
+        /// Gets the time the notification was last shown.
+        /// </summary>
+        public DateTimeOffset LastOccurred { get; internal set; }
+
+        /// <summary>
+        /// Gets how many times the notification was shown.
+        /// </summary>
+        public int Count { get; internal set; }
+
+        /// <summary>
+        /// Gets a value indicating whether the item was read.
+        /// </summary>
+        public bool IsRead { get; internal set; }
+
+        internal bool IsSameAs(NotificationMessage message) =>
+            Message.Severity == message.Severity
+            && Message.Summary == message.Summary
+            && Message.Detail == message.Detail
+            && Message.SummaryContent == null && message.SummaryContent == null
+            && Message.DetailContent == null && message.DetailContent == null;
     }
 
     /// <summary>
@@ -157,6 +349,12 @@ namespace Radzen
         /// </summary>
         /// <value>The close button aria-label.</value>
         public string? CloseAriaLabel { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether the notification is added to <see cref="NotificationService.History" />.
+        /// </summary>
+        /// <value><c>true</c> to keep the notification in the history; otherwise, <c>false</c>. Default is <c>true</c>.</value>
+        public bool KeepInHistory { get; set; } = true;
 
 
         #region Implementation of IEquatable<NotificationMessage> and operators overloading

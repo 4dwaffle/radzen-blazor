@@ -1,0 +1,83 @@
+@inherits RadzenComponent
+
+@if (Visible)
+{
+    var items = GetItems();
+    var unread = items.Count(item => !item.IsRead);
+    <div @ref="@Element" @attributes="Attributes" class="@GetCssClass()" style="@Style" id="@GetId()">
+        <RadzenButton @ref="button" Icon="@Icon" ButtonStyle="@ButtonStyle" Variant="@Variant" Shade="@Shade" Size="@Size" Click="@ToggleAsync"
+                      title="@Title" aria-label="@GetButtonAriaLabel(unread)" aria-haspopup="dialog" aria-expanded="@(IsOpen ? "true" : "false")" aria-controls="@PopupId"
+                      class="rz-notification-center-button" />
+        @if (unread > 0)
+        {
+            <RadzenBadge BadgeStyle="@GetBadgeStyle(items)" IsPill="true" Text="@(unread > 99 ? "99+" : unread.ToString(Culture))" class="rz-notification-center-badge" aria-hidden="true" />
+        }
+        <RadzenPopup @ref="popup" id="@PopupId" Lazy="true" class="rz-notification-center-popup" role="dialog" aria-label="@Title" Open="@OnPopupOpen" Close="@OnPopupClose">
+            <div class="rz-notification-center-header">
+                <span class="rz-notification-center-title">@Title</span>
+                @if (items.Count > 0)
+                {
+                    <RadzenButton Text="@ClearAllText" ButtonStyle="ButtonStyle.Base" Variant="Variant.Text" Size="ButtonSize.ExtraSmall" Click="@ClearAll" class="rz-notification-center-clear" />
+                }
+            </div>
+            @if (items.Count == 0)
+            {
+                <div class="rz-notification-center-empty">@EmptyText</div>
+            }
+            else
+            {
+                <ul class="rz-notification-center-list">
+                    @foreach (var item in items)
+                    {
+                        var message = item.Message;
+                        var clickable = message.Click != null;
+                        <li @key="item" class="@GetItemCssClass(item)">
+                            <div class="rz-notification-center-item-content" role="@(clickable ? "button" : null)" tabindex="@(clickable ? "0" : null)"
+                                 @onclick="@(() => ItemClicked(item))" @onkeydown="@(args => ItemKeyDown(args, item))">
+                                <span class="notranslate rzi rz-notification-center-icon" aria-hidden="true">@GetIcon(message.Severity)</span>
+                                <div class="rz-notification-center-text">
+                                    <div class="rz-notification-center-summary">
+                                        @if (ItemTemplate != null)
+                                        {
+                                            @ItemTemplate(item)
+                                        }
+                                        else if (message.SummaryContent != null && Service != null)
+                                        {
+                                            @message.SummaryContent(Service)
+                                        }
+                                        else
+                                        {
+                                            @message.Summary
+                                        }
+                                        @if (item.Count > 1)
+                                        {
+                                            <span class="rz-notification-center-count">×@item.Count.ToString(Culture)</span>
+                                        }
+                                    </div>
+                                    @if (ItemTemplate == null)
+                                    {
+                                        <div class="rz-notification-center-detail">
+                                            @if (message.DetailContent != null && Service != null)
+                                            {
+                                                @message.DetailContent(Service)
+                                            }
+                                            else
+                                            {
+                                                @message.Detail
+                                            }
+                                        </div>
+                                    }
+                                    @if (ShowTimestamp)
+                                    {
+                                        <time class="rz-notification-center-time" datetime="@item.LastOccurred.ToString("o", System.Globalization.CultureInfo.InvariantCulture)">@FormatTimestamp(item.LastOccurred)</time>
+                                    }
+                                </div>
+                            </div>
+                            <button type="button" class="notranslate rzi rz-notification-center-remove" aria-label="@RemoveAriaLabel" @onclick="@(() => Remove(item))">close</button>
+                        </li>
+                    }
+                </ul>
+            }
+        </RadzenPopup>
+    </div>
+}

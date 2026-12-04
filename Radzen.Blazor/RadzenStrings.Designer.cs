@@ -731,6 +731,11 @@ namespace Radzen.Blazor {
         public static string HtmlEditorFormatBlock_Heading5Text { get { return ResourceManager.GetString("HtmlEditorFormatBlock_Heading5Text", resourceCulture); } }
         public static string HtmlEditorFormatBlock_Heading6Text { get { return ResourceManager.GetString("HtmlEditorFormatBlock_Heading6Text", resourceCulture); } }
         public static string Notification_CloseAriaLabel { get { return ResourceManager.GetString("Notification_CloseAriaLabel", resourceCulture); } }
+        public static string NotificationCenter_Title { get { return ResourceManager.GetString("NotificationCenter_Title", resourceCulture); } }
+        public static string NotificationCenter_EmptyText { get { return ResourceManager.GetString("NotificationCenter_EmptyText", resourceCulture); } }
+        public static string NotificationCenter_ClearAllText { get { return ResourceManager.GetString("NotificationCenter_ClearAllText", resourceCulture); } }
+        public static string NotificationCenter_RemoveAriaLabel { get { return ResourceManager.GetString("NotificationCenter_RemoveAriaLabel", resourceCulture); } }
+        public static string NotificationCenter_UnreadAriaLabel { get { return ResourceManager.GetString("NotificationCenter_UnreadAriaLabel", resourceCulture); } }
         public static string Dialog_CloseAriaLabel { get { return ResourceManager.GetString("Dialog_CloseAriaLabel", resourceCulture); } }
         public static string BreadCrumb_AriaLabel { get { return ResourceManager.GetString("BreadCrumb_AriaLabel", resourceCulture); } }
         public static string Steps_TabListAriaLabel { get { return ResourceManager.GetString("Steps_TabListAriaLabel", resourceCulture); } }
