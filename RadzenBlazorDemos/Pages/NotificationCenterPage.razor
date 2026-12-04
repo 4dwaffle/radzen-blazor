@@ -1,0 +1,22 @@
+@page "/notification-center"
+
+<RadzenText TextStyle="TextStyle.H2" TagName="TagName.H1" class="rz-pt-8">
+    Blazor Notification Center
+</RadzenText>
+<RadzenText TextStyle="TextStyle.Subtitle1" TagName="TagName.P" class="rz-pb-4">
+    Keep notifications after their toast closes, so users can read them later.
+</RadzenText>
+
+<HelpPrerequirements />
+
+<RadzenText Anchor="notification-center#basic" TextStyle="TextStyle.H5" TagName="TagName.H2" class="rz-pt-8">
+    Notification history
+</RadzenText>
+<RadzenText TextStyle="TextStyle.Body1" class="rz-mb-8">
+    Every notification shown through NotificationService is added to its History. RadzenNotificationCenter shows the history behind a button with an unread badge.
+    Identical notifications are merged and counted. Set NotificationMessage KeepInHistory to false for short confirmations that don't need to be kept.
+    Clicking an item calls the notification's Click action.
+</RadzenText>
+<RadzenExample ComponentName="NotificationCenter" Example="NotificationCenterConfig">
+    <NotificationCenterConfig />
+</RadzenExample>
