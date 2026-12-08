@@ -206,14 +206,19 @@ drive('DataGrid enum filter popup', '/datagrid-enum-filter', async (page, ctx) =
   if (await enumDropdown.count()) {
     await enumDropdown.click();
     await page.waitForTimeout(ctx.settleMs);
-    const items = await page.locator('.rz-dropdown-panel .rz-dropdown-item, .rz-dropdown-items .rz-dropdown-item').count();
+    // :visible matters: every column's filter popup keeps its own hidden dropdown panel and
+    // Apply button in the DOM, and an unscoped locator resolves to one of those.
+    const options = page.locator('.rz-dropdown-panel .rz-dropdown-item:visible, .rz-dropdown-items .rz-dropdown-item:visible');
+    const items = await options.count();
     ctx.notes.push(`enum filter options rendered=${items}`);
     if (items > 0) {
-      await page.locator('.rz-dropdown-panel .rz-dropdown-item, .rz-dropdown-items .rz-dropdown-item').nth(1).click({ timeout: ctx.stepTimeout }).catch(() => {});
+      const click = (loc) => loc.click({ timeout: ctx.stepTimeout }).then(() => true, () => false);
+      const selected = await click(options.nth(Math.min(1, items - 1)));
       await page.waitForTimeout(600);
-      const applyBtn = page.locator('.rz-overlaypanel .rz-apply-filter').first();
-      if (await applyBtn.count()) { await applyBtn.click({ timeout: ctx.stepTimeout }).catch(() => {}); await page.waitForTimeout(ctx.settleMs); }
-      ctx.notes.push('selected an enum value and applied the filter');
+      const applyBtn = page.locator('.rz-overlaypanel .rz-apply-filter:visible').first();
+      const applied = (await applyBtn.count()) ? await click(applyBtn) : false;
+      if (applied) await page.waitForTimeout(ctx.settleMs);
+      ctx.notes.push(`selected an enum value=${selected}; applied the filter=${applied}`);
     }
   } else {
     ctx.notes.push('no enum dropdown in popup');
