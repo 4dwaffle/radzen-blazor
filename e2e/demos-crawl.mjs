@@ -97,6 +97,11 @@ async function crawl(entry, index) {
   const pageErrors = [];
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => { if (!isThirdPartyError(e)) pageErrors.push(String(e)); });
+  // Requests that never complete are what a navigation timeout is waiting on; name them.
+  const inflight = new Set();
+  page.on('request', (r) => inflight.add(r.url().slice(0, 120)));
+  page.on('requestfinished', (r) => inflight.delete(r.url().slice(0, 120)));
+  page.on('requestfailed', (r) => inflight.delete(r.url().slice(0, 120)));
 
   let status = 'PASS';
   const notes = [];
@@ -149,6 +154,7 @@ async function crawl(entry, index) {
   } catch (err) {
     status = 'FAIL';
     notes.push(`crawl exception: ${err.message}`);
+    if (inflight.size) notes.push(`requests still in flight: ${[...inflight].slice(0, 8).join(', ')}`);
   } finally {
     await page.close();
   }
