@@ -24,10 +24,10 @@ jobs:
         framework: [net9.0, net10.0, net11.0]
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
 
@@ -40,10 +40,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
 
@@ -56,10 +56,10 @@ jobs:
   trim-console:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
 
@@ -78,9 +78,9 @@ jobs:
   trim-wasm-e2e:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
     - name: Publish WASM app (trimmed)
@@ -124,9 +124,9 @@ jobs:
   demos-trim-crawl:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup .NET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
     # Started in the background so the browser download overlaps the publish; awaited below.
@@ -180,13 +180,13 @@ jobs:
         echo "### :warning: Deep-interaction crawl failed (non-blocking)" >> "$GITHUB_STEP_SUMMARY"
     - name: Upload crawl report
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: demos-crawl-report
         path: ${{ runner.temp }}/demos-crawl.json
     - name: Upload deep-crawl report
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: demos-deep-crawl-report
         path: ${{ runner.temp }}/demos-deep-crawl.json
