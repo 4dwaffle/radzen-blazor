@@ -88,12 +88,11 @@ const routes = [
 ];
 
 const browser = await chromium.launch();
-const sharedContext = process.env.DEMOS_SHARED_CACHE ? await browser.newContext() : null;
 const results = new Array(routes.length);
 
 async function crawl(entry, index) {
   const url = `${base}${entry.route}`;
-  const page = sharedContext ? await sharedContext.newPage() : await browser.newPage();
+  const page = await browser.newPage();
   const consoleErrors = [];
   const pageErrors = [];
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });

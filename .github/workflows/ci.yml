@@ -178,28 +178,6 @@ jobs:
       run: |
         echo "::warning title=Deep-interaction crawl failed::Non-blocking, but check the step log and the demos-deep-crawl-report artifact."
         echo "### :warning: Deep-interaction crawl failed (non-blocking)" >> "$GITHUB_STEP_SUMMARY"
-    # TEMPORARY: timing experiments, to be removed.
-    - name: Crawl timing experiments
-      if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
-      continue-on-error: true
-      working-directory: e2e
-      env:
-        DEMOS_URL: http://localhost:8088
-      run: |
-        set +e; nproc; free -g | head -2
-        t() { local s=$(date +%s.%N); "$@" > /tmp/exp.log 2>&1; local rc=$?; echo "RESULT $(echo "$(date +%s.%N) - $s" | bc | cut -c1-5)s rc=$rc :: $EXP :: $(grep -E 'routes passed|components PASS' /tmp/exp.log | tr '\n' ' ')"; grep -E '^(FAIL|SELECTOR)' /tmp/exp.log | head -5; }
-        both() { node demos-crawl.mjs > /tmp/a.log 2>&1 & local p=$!; node demos-deep-crawl.mjs; local rc=$?; wait $p || rc=1; cat /tmp/a.log; return $rc; }
-        EXP="load c4 baseline" t node demos-crawl.mjs
-        EXP="load c8" DEMOS_CONCURRENCY=8 t node demos-crawl.mjs
-        EXP="load c12" DEMOS_CONCURRENCY=12 t node demos-crawl.mjs
-        EXP="load c4 shared cache" DEMOS_SHARED_CACHE=1 t node demos-crawl.mjs
-        EXP="load c8 shared cache" DEMOS_SHARED_CACHE=1 DEMOS_CONCURRENCY=8 t node demos-crawl.mjs
-        EXP="load c8 settle 1000" DEMOS_CONCURRENCY=8 DEMOS_SETTLE_MS=1000 t node demos-crawl.mjs
-        EXP="deep c4 baseline" t node demos-deep-crawl.mjs
-        EXP="deep c8" DEMOS_CONCURRENCY=8 t node demos-deep-crawl.mjs
-        EXP="deep c15" DEMOS_CONCURRENCY=15 t node demos-deep-crawl.mjs
-        EXP="both at once c4" t both
-        EXP="both at once c8" DEMOS_CONCURRENCY=8 t both
     - name: Upload crawl report
       if: always()
       uses: actions/upload-artifact@v7
