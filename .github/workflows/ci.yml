@@ -186,7 +186,7 @@ jobs:
       env:
         DEMOS_URL: http://localhost:8088
       run: |
-        nproc; free -g | head -2
+        set +e; nproc; free -g | head -2
         t() { local s=$(date +%s.%N); "$@" > /tmp/exp.log 2>&1; local rc=$?; echo "RESULT $(echo "$(date +%s.%N) - $s" | bc | cut -c1-5)s rc=$rc :: $EXP :: $(grep -E 'routes passed|components PASS' /tmp/exp.log | tr '\n' ' ')"; grep -E '^(FAIL|SELECTOR)' /tmp/exp.log | head -5; }
         both() { node demos-crawl.mjs > /tmp/a.log 2>&1 & local p=$!; node demos-deep-crawl.mjs; local rc=$?; wait $p || rc=1; cat /tmp/a.log; return $rc; }
         EXP="load c4 baseline" t node demos-crawl.mjs
