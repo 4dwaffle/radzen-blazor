@@ -129,12 +129,6 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 11.0.x
-    # Started in the background so the browser download overlaps the publish; awaited below.
-    - name: Start Playwright install
-      working-directory: e2e
-      run: |
-        (npm install && npx playwright install --with-deps chromium; echo $? > "$RUNNER_TEMP/playwright.exit") \
-          > "$RUNNER_TEMP/playwright.log" 2>&1 &
     - name: Publish demos host (WASM client trimmed, local Radzen)
       run: |
         dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release \
@@ -151,12 +145,12 @@ jobs:
       run: |
         dotnet RadzenBlazorDemos.Host.dll &
         for i in $(seq 1 30); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 2; done
-    - name: Wait for Playwright install
+    - name: Install Playwright
       id: playwright
+      working-directory: e2e
       run: |
-        for i in $(seq 1 150); do [ -f "$RUNNER_TEMP/playwright.exit" ] && break; sleep 2; done
-        cat "$RUNNER_TEMP/playwright.log"
-        exit "$(cat "$RUNNER_TEMP/playwright.exit" 2>/dev/null || echo 1)"
+        npm install
+        npx playwright install --with-deps chromium
     - name: Crawl component pages
       working-directory: e2e
       env:

@@ -34,6 +34,7 @@ const stepTimeout = Number(process.env.DEMOS_STEP_TIMEOUT_MS || 8000);
 const reportPath = process.env.DEMOS_REPORT || null;
 // Interactions are independent (one browser context each, which Playwright keeps
 // focused), so several run at once. Set DEMOS_CONCURRENCY=1 to debug one at a time.
+// Keep this at 4 on a 4-core runner: at 8 and above selectors start timing out.
 const concurrency = Math.max(1, Number.parseInt(process.env.DEMOS_CONCURRENCY ?? '', 10) || 4);
 
 // Console/page noise that is NOT Radzen trim breakage (see demos-crawl.mjs for the

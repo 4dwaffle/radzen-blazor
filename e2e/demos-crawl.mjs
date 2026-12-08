@@ -32,8 +32,9 @@ const base = (process.env.DEMOS_URL || 'http://localhost:8088').replace(/\/$/, '
 const perPageTimeout = Number(process.env.DEMOS_PAGE_TIMEOUT_MS || 45000);
 const settleMs = Number(process.env.DEMOS_SETTLE_MS || 2500);
 const reportPath = process.env.DEMOS_REPORT || null;
-// Routes are independent (one browser context each), so crawl several at once.
-const concurrency = Math.max(1, Number.parseInt(process.env.DEMOS_CONCURRENCY ?? '', 10) || 4);
+// Routes are independent (one browser context each), so crawl several at once. Most of a
+// route's time is the settle wait, not CPU, so this scales past the runner's 4 cores.
+const concurrency = Math.max(1, Number.parseInt(process.env.DEMOS_CONCURRENCY ?? '', 10) || 8);
 
 // Console/page errors that are NOT Radzen trim breakage and must be ignored:
 //  - CSP img-src violations: the demos' strict Content-Security-Policy blocks local /images
