@@ -34,7 +34,7 @@ const stepTimeout = Number(process.env.DEMOS_STEP_TIMEOUT_MS || 8000);
 const reportPath = process.env.DEMOS_REPORT || null;
 // Interactions are independent (one browser context each, which Playwright keeps
 // focused), so several run at once. Set DEMOS_CONCURRENCY=1 to debug one at a time.
-const concurrency = Math.max(1, Number(process.env.DEMOS_CONCURRENCY || 4));
+const concurrency = Math.max(1, Number.parseInt(process.env.DEMOS_CONCURRENCY ?? '', 10) || 4);
 
 // Console/page noise that is NOT Radzen trim breakage (see demos-crawl.mjs for the
 // rationale): CSP img-src on carved-out images, the lazy Monaco AMD loader, and
@@ -76,9 +76,9 @@ async function run(index, name, route, fn) {
   page.on('pageerror', (e) => { if (!isThirdPartyError(e)) pageErrors.push(String(e)); });
   // Requests that never complete are what a navigation timeout is waiting on; name them.
   const inflight = new Set();
-  page.on('request', (r) => inflight.add(r.url().slice(0, 120)));
-  page.on('requestfinished', (r) => inflight.delete(r.url().slice(0, 120)));
-  page.on('requestfailed', (r) => inflight.delete(r.url().slice(0, 120)));
+  page.on('request', (r) => inflight.add(r));
+  page.on('requestfinished', (r) => inflight.delete(r));
+  page.on('requestfailed', (r) => inflight.delete(r));
 
   let status = 'PASS';
   const notes = [];
@@ -115,7 +115,7 @@ async function run(index, name, route, fn) {
     } else {
       status = 'FAIL';
       notes.push(`interaction exception: ${err.message}`);
-      if (inflight.size) notes.push(`requests still in flight: ${[...inflight].slice(0, 8).join(', ')}`);
+      if (inflight.size) notes.push(`requests still in flight: ${[...inflight].slice(0, 8).map((r) => r.url().slice(0, 120)).join(', ')}`);
     }
   } finally {
     await page.close();
@@ -193,10 +193,10 @@ drive('DataGrid enum filter popup', '/datagrid-enum-filter', async (page, ctx) =
     const items = await page.locator('.rz-dropdown-panel .rz-dropdown-item, .rz-dropdown-items .rz-dropdown-item').count();
     ctx.notes.push(`enum filter options rendered=${items}`);
     if (items > 0) {
-      await page.locator('.rz-dropdown-panel .rz-dropdown-item, .rz-dropdown-items .rz-dropdown-item').nth(1).click().catch(() => {});
+      await page.locator('.rz-dropdown-panel .rz-dropdown-item, .rz-dropdown-items .rz-dropdown-item').nth(1).click({ timeout: ctx.stepTimeout }).catch(() => {});
       await page.waitForTimeout(600);
       const applyBtn = page.locator('.rz-overlaypanel .rz-apply-filter').first();
-      if (await applyBtn.count()) { await applyBtn.click().catch(() => {}); await page.waitForTimeout(ctx.settleMs); }
+      if (await applyBtn.count()) { await applyBtn.click({ timeout: ctx.stepTimeout }).catch(() => {}); await page.waitForTimeout(ctx.settleMs); }
       ctx.notes.push('selected an enum value and applied the filter');
     }
   } else {

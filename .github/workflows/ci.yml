@@ -29,12 +29,11 @@ jobs:
     - name: Build
       run: dotnet build Radzen.Blazor/Radzen.Blazor.csproj
 
-  # Runs alongside the build job instead of after it. Only net11.0 is compiled here and the
-  # analyzers are skipped: the build job already gates them for every target framework.
+  # Runs alongside the build job instead of after it. Only net11.0 is compiled here, and
+  # Radzen.Blazor's analyzers are skipped (-p:SkipRadzenAnalyzers=true, see Radzen.Blazor.csproj):
+  # the build job already gates them for every target framework.
   test:
     runs-on: ubuntu-latest
-    env:
-      NO_ANALYZERS: -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:EnforceCodeStyleInBuild=false
     steps:
     - uses: actions/checkout@v4
 
@@ -45,14 +44,15 @@ jobs:
 
     - name: Test
       # Includes TrimmingContractTests (TRIMMING_AUDIT.md). These fail until the audit fixes land.
-      run: dotnet test Radzen.Blazor.Tests/Radzen.Blazor.Tests.csproj $NO_ANALYZERS
+      run: dotnet test Radzen.Blazor.Tests/Radzen.Blazor.Tests.csproj -p:SkipRadzenAnalyzers=true
 
     # Runtime trimming gate: publish the console consumer trimmed and run it. Exit 1 until the library
     # annotates the item-typed component generics with [DynamicallyAccessedMembers]. See e2e/README.md.
     - name: Trimming runtime gate (console)
       if: ${{ !cancelled() }}
       run: |
-        dotnet publish Radzen.Blazor.TrimRuntimeTest/Radzen.Blazor.TrimRuntimeTest.csproj           -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true $NO_ANALYZERS
+        dotnet publish Radzen.Blazor.TrimRuntimeTest/Radzen.Blazor.TrimRuntimeTest.csproj \
+          -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true -p:SkipRadzenAnalyzers=true
         ./Radzen.Blazor.TrimRuntimeTest/bin/Release/net11.0/linux-x64/publish/Radzen.Blazor.TrimRuntimeTest
 
     # Note: Native AOT (IL3050) is deliberately not gated. Blazor does not run under Native AOT, and the
@@ -74,7 +74,8 @@ jobs:
       # since it treats warnings as errors and is built nowhere else. Asset compression is skipped
       # because a localhost run does not need it. Neither changes what the trimmer does.
       run: |
-        dotnet publish Radzen.Blazor.TrimTest/Radzen.Blazor.TrimTest.csproj -c Release           -p:SkipRadzenAnalyzers=true -p:CompressionEnabled=false
+        dotnet publish Radzen.Blazor.TrimTest/Radzen.Blazor.TrimTest.csproj -c Release \
+          -p:SkipRadzenAnalyzers=true -p:CompressionEnabled=false
     - name: Serve published app
       run: |
         dotnet tool install -g dotnet-serve
@@ -104,8 +105,8 @@ jobs:
   #    continue-on-error for now: DOM interactions can be flaky on a cold runner. Promote to
   #    blocking once it has proven stable across a few runs.
   #
-  # The publish skips the analyzers (the build job gates them) and static asset compression
-  # (pointless for a localhost crawl); neither changes what the trimmer does.
+  # The publish skips Radzen.Blazor's analyzers (the build job gates them) and static asset
+  # compression (pointless for a localhost crawl); neither changes what the trimmer does.
   demos-trim-crawl:
     runs-on: ubuntu-latest
     steps:
@@ -116,7 +117,11 @@ jobs:
         dotnet-version: 11.0.x
     - name: Publish demos host (WASM client trimmed, local Radzen)
       run: |
-        dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release           -p:RadzenLocalProject=true -p:TrimWasmClient=true           -p:GenerateLlmsTxt=false -p:CopyDemoPagesToWwwroot=false           -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:EnforceCodeStyleInBuild=false           -p:CompressionEnabled=false           -o ${{ runner.temp }}/demos
+        dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release \
+          -p:RadzenLocalProject=true -p:TrimWasmClient=true \
+          -p:GenerateLlmsTxt=false -p:CopyDemoPagesToWwwroot=false \
+          -p:SkipRadzenAnalyzers=true -p:CompressionEnabled=false \
+          -o ${{ runner.temp }}/demos
         mkdir -p ${{ runner.temp }}/demos/wwwroot/demos ${{ runner.temp }}/demos/wwwroot/images
     - name: Serve published host
       working-directory: ${{ runner.temp }}/demos
@@ -127,6 +132,7 @@ jobs:
         dotnet RadzenBlazorDemos.Host.dll &
         for i in $(seq 1 30); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 2; done
     - name: Install Playwright
+      id: playwright
       working-directory: e2e
       run: |
         npm install
@@ -138,13 +144,20 @@ jobs:
         DEMOS_REPORT: ${{ runner.temp }}/demos-crawl.json
       run: node demos-crawl.mjs
     - name: Deep-interaction crawl of component pages
-      if: ${{ !cancelled() }}
+      id: deep-crawl
+      if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
       continue-on-error: true
       working-directory: e2e
       env:
         DEMOS_URL: http://localhost:8088
         DEMOS_REPORT: ${{ runner.temp }}/demos-deep-crawl.json
       run: node demos-deep-crawl.mjs
+    # The step above cannot fail the job, so say so loudly when it fails.
+    - name: Report deep-interaction crawl failure
+      if: ${{ !cancelled() && steps.deep-crawl.outcome == 'failure' }}
+      run: |
+        echo "::warning title=Deep-interaction crawl failed::Non-blocking, but check the step log and the demos-deep-crawl-report artifact."
+        echo "### :warning: Deep-interaction crawl failed (non-blocking)" >> "$GITHUB_STEP_SUMMARY"
     - name: Upload crawl report
       if: always()
       uses: actions/upload-artifact@v4

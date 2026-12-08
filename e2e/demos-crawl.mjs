@@ -33,7 +33,7 @@ const perPageTimeout = Number(process.env.DEMOS_PAGE_TIMEOUT_MS || 45000);
 const settleMs = Number(process.env.DEMOS_SETTLE_MS || 2500);
 const reportPath = process.env.DEMOS_REPORT || null;
 // Routes are independent (one browser context each), so crawl several at once.
-const concurrency = Math.max(1, Number(process.env.DEMOS_CONCURRENCY || 4));
+const concurrency = Math.max(1, Number.parseInt(process.env.DEMOS_CONCURRENCY ?? '', 10) || 4);
 
 // Console/page errors that are NOT Radzen trim breakage and must be ignored:
 //  - CSP img-src violations: the demos' strict Content-Security-Policy blocks local /images
@@ -99,9 +99,9 @@ async function crawl(entry, index) {
   page.on('pageerror', (e) => { if (!isThirdPartyError(e)) pageErrors.push(String(e)); });
   // Requests that never complete are what a navigation timeout is waiting on; name them.
   const inflight = new Set();
-  page.on('request', (r) => inflight.add(r.url().slice(0, 120)));
-  page.on('requestfinished', (r) => inflight.delete(r.url().slice(0, 120)));
-  page.on('requestfailed', (r) => inflight.delete(r.url().slice(0, 120)));
+  page.on('request', (r) => inflight.add(r));
+  page.on('requestfinished', (r) => inflight.delete(r));
+  page.on('requestfailed', (r) => inflight.delete(r));
 
   let status = 'PASS';
   const notes = [];
@@ -154,7 +154,7 @@ async function crawl(entry, index) {
   } catch (err) {
     status = 'FAIL';
     notes.push(`crawl exception: ${err.message}`);
-    if (inflight.size) notes.push(`requests still in flight: ${[...inflight].slice(0, 8).join(', ')}`);
+    if (inflight.size) notes.push(`requests still in flight: ${[...inflight].slice(0, 8).map((r) => r.url().slice(0, 120)).join(', ')}`);
   } finally {
     await page.close();
   }
