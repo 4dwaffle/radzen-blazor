@@ -40,7 +40,7 @@ const concurrency = Math.max(1, Number.parseInt(process.env.DEMOS_CONCURRENCY ??
 // Console/page noise that is NOT Radzen trim breakage (see demos-crawl.mjs for the
 // rationale): CSP img-src on carved-out images, the lazy Monaco AMD loader, and
 // generic resource-load 404s.
-const benign = /Content Security Policy|img-src|favicon|net::ERR_|Failed to load resource|\bdefine is not defined\b|monaco|requirejs|the server responded with a status/i;
+const benign = /ALTCHA|Content Security Policy|img-src|favicon|net::ERR_|Failed to load resource|\bdefine is not defined\b|monaco|requirejs|the server responded with a status/i;
 
 // Page errors thrown by third-party embeds (the LinkedIn FollowCompany widget on the
 // demo pages throws "Cannot read properties of undefined (reading 'substring')" in its
@@ -52,6 +52,20 @@ function isThirdPartyError(error) {
   const stack = String(error && error.stack ? error.stack : '');
   const match = /https?:\/\/([^/\s)]+)/.exec(stack);
   return !!match && match[1] !== baseHost;
+}
+
+// The demo chrome embeds third-party resources on every page (shields.io badges, the
+// Twitter and LinkedIn follow widgets, cdnjs). They are not what this gate tests, and a
+// stalled one holds back the page's load event: shields.io badges left navigations
+// hanging past the 45 s timeout on CI runners. Abort every request that leaves the app's
+// origin so the crawl depends only on the server under test. The newsletter form's
+// ALTCHA captcha logs a console error when its challenge fetch is aborted; `benign`
+// ignores it.
+async function blockThirdParty(page) {
+  await page.route(
+    (url) => /^https?:$/.test(url.protocol) && url.host !== baseHost,
+    (route) => route.abort(),
+  );
 }
 
 const browser = await chromium.launch();
@@ -76,6 +90,7 @@ async function run(index, name, route, fn) {
   page.on('console', (m) => { if (m.type() === 'error') consoleErrors.push(m.text()); });
   page.on('pageerror', (e) => { if (!isThirdPartyError(e)) pageErrors.push(String(e)); });
   // Requests that never complete are what a navigation timeout is waiting on; name them.
+  await blockThirdParty(page);
   const inflight = new Set();
   page.on('request', (r) => inflight.add(r));
   page.on('requestfinished', (r) => inflight.delete(r));
