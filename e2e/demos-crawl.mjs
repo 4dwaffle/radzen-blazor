@@ -32,6 +32,8 @@ const base = (process.env.DEMOS_URL || 'http://localhost:8088').replace(/\/$/, '
 const perPageTimeout = Number(process.env.DEMOS_PAGE_TIMEOUT_MS || 45000);
 const settleMs = Number(process.env.DEMOS_SETTLE_MS || 2500);
 const reportPath = process.env.DEMOS_REPORT || null;
+// Routes are independent (one browser context each), so crawl several at once.
+const concurrency = Math.max(1, Number(process.env.DEMOS_CONCURRENCY || 4));
 
 // Console/page errors that are NOT Radzen trim breakage and must be ignored:
 //  - CSP img-src violations: the demos' strict Content-Security-Policy blocks local /images
@@ -86,9 +88,9 @@ const routes = [
 ];
 
 const browser = await chromium.launch();
-const results = [];
+const results = new Array(routes.length);
 
-for (const entry of routes) {
+async function crawl(entry, index) {
   const url = `${base}${entry.route}`;
   const page = await browser.newPage();
   const consoleErrors = [];
@@ -152,11 +154,20 @@ for (const entry of routes) {
   }
 
   const dedup = [...new Set(notes)];
-  results.push({ ...entry, url, status, errors: dedup });
+  results[index] = { ...entry, url, status, errors: dedup };
   const tag = status === 'PASS' ? 'PASS' : 'FAIL';
   console.log(`${tag}  ${entry.route}  [${entry.data}]  ${entry.component}`);
   for (const n of dedup) console.log(`        ${n.slice(0, 500)}`);
 }
+
+// Worker pool: each worker pulls the next route until none are left.
+let next = 0;
+await Promise.all(Array.from({ length: Math.min(concurrency, routes.length) }, async () => {
+  while (next < routes.length) {
+    const index = next++;
+    await crawl(routes[index], index);
+  }
+}));
 
 await browser.close();
 

@@ -13,31 +13,46 @@ permissions:
   contents: read
 
 jobs:
+  # Compile gate: every target framework, analyzers on, warnings as errors.
   build:
 
     runs-on: ubuntu-latest
 
     steps:
     - uses: actions/checkout@v4
-    
+
     - name: Setup .NET
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 11.0.x
-    
+
     - name: Build
       run: dotnet build Radzen.Blazor/Radzen.Blazor.csproj
+
+  # Runs alongside the build job instead of after it. Only net11.0 is compiled here and the
+  # analyzers are skipped: the build job already gates them for every target framework.
+  test:
+    runs-on: ubuntu-latest
+    env:
+      NO_ANALYZERS: -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:EnforceCodeStyleInBuild=false
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 11.0.x
+
     - name: Test
       # Includes TrimmingContractTests (TRIMMING_AUDIT.md). These fail until the audit fixes land.
-      run: dotnet test Radzen.Blazor.Tests/Radzen.Blazor.Tests.csproj
+      run: dotnet test Radzen.Blazor.Tests/Radzen.Blazor.Tests.csproj $NO_ANALYZERS
 
     # Runtime trimming gate: publish the console consumer trimmed and run it. Exit 1 until the library
     # annotates the item-typed component generics with [DynamicallyAccessedMembers]. See e2e/README.md.
     - name: Trimming runtime gate (console)
       if: ${{ !cancelled() }}
       run: |
-        dotnet publish Radzen.Blazor.TrimRuntimeTest/Radzen.Blazor.TrimRuntimeTest.csproj \
-          -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true
+        dotnet publish Radzen.Blazor.TrimRuntimeTest/Radzen.Blazor.TrimRuntimeTest.csproj           -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true $NO_ANALYZERS
         ./Radzen.Blazor.TrimRuntimeTest/bin/Release/net11.0/linux-x64/publish/Radzen.Blazor.TrimRuntimeTest
 
     # Note: Native AOT (IL3050) is deliberately not gated. Blazor does not run under Native AOT, and the
@@ -71,9 +86,22 @@ jobs:
         node trim-smoke.mjs
 
   # Runs on every CI build: publish the demos with the WASM client member-trimmed (Radzen.Blazor
-  # from local source), serve via the host, crawl high-risk component pages. Catches Radzen-OWN
-  # render/JS-interop trim regressions across the full component surface (complements the synthetic
-  # trim-wasm-e2e gate). Runs on the runner. See e2e/DEMOS_TRIM_FINDINGS.md.
+  # from local source), serve via the host, then run two Playwright crawls against that one publish.
+  #
+  # 1. Load crawl (BLOCKING): load the high-risk component pages. Catches Radzen-OWN render/JS-interop
+  #    trim regressions across the full component surface (complements the synthetic trim-wasm-e2e
+  #    gate). See e2e/DEMOS_TRIM_FINDINGS.md.
+  # 2. Deep-INTERACTION crawl (NON-BLOCKING): DRIVES the trim-risky components (DataGrid
+  #    filter/sort/group/enum-filter, DropDown/DropDownDataGrid/AutoComplete filtering,
+  #    PivotDataGrid aggregates, Upload, HtmlEditor, Spreadsheet, Chart, Dialog, Scheduler)
+  #    through a real interaction and watches for #blazor-error-ui / pageerror / console.error.
+  #    Exercises the reflection / dynamic-LINQ / anonymous-object / [JSInvokable] / interop
+  #    paths that a load-only crawl never touches. See e2e/DEMOS_DEEP_FINDINGS.md.
+  #    continue-on-error for now: DOM interactions can be flaky on a cold runner. Promote to
+  #    blocking once it has proven stable across a few runs.
+  #
+  # The publish skips the analyzers (the build job gates them) and static asset compression
+  # (pointless for a localhost crawl); neither changes what the trimmer does.
   demos-trim-crawl:
     runs-on: ubuntu-latest
     steps:
@@ -84,10 +112,7 @@ jobs:
         dotnet-version: 11.0.x
     - name: Publish demos host (WASM client trimmed, local Radzen)
       run: |
-        dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release \
-          -p:RadzenLocalProject=true -p:TrimWasmClient=true \
-          -p:GenerateLlmsTxt=false -p:CopyDemoPagesToWwwroot=false \
-          -o ${{ runner.temp }}/demos
+        dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release           -p:RadzenLocalProject=true -p:TrimWasmClient=true           -p:GenerateLlmsTxt=false -p:CopyDemoPagesToWwwroot=false           -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:EnforceCodeStyleInBuild=false           -p:CompressionEnabled=false           -o ${{ runner.temp }}/demos
         mkdir -p ${{ runner.temp }}/demos/wwwroot/demos ${{ runner.temp }}/demos/wwwroot/images
     - name: Serve published host
       working-directory: ${{ runner.temp }}/demos
@@ -97,65 +122,31 @@ jobs:
       run: |
         dotnet RadzenBlazorDemos.Host.dll &
         for i in $(seq 1 30); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 2; done
+    - name: Install Playwright
+      working-directory: e2e
+      run: |
+        npm install
+        npx playwright install --with-deps chromium
     - name: Crawl component pages
       working-directory: e2e
       env:
         DEMOS_URL: http://localhost:8088
         DEMOS_REPORT: ${{ runner.temp }}/demos-crawl.json
-      run: |
-        npm install
-        npx playwright install --with-deps chromium
-        node demos-crawl.mjs
+      run: node demos-crawl.mjs
+    - name: Deep-interaction crawl of component pages
+      if: ${{ !cancelled() }}
+      continue-on-error: true
+      working-directory: e2e
+      env:
+        DEMOS_URL: http://localhost:8088
+        DEMOS_REPORT: ${{ runner.temp }}/demos-deep-crawl.json
+      run: node demos-deep-crawl.mjs
     - name: Upload crawl report
       if: always()
       uses: actions/upload-artifact@v4
       with:
         name: demos-crawl-report
         path: ${{ runner.temp }}/demos-crawl.json
-
-  # Deep-INTERACTION trim crawl: same trimmed publish + serve as demos-trim-crawl, but
-  # instead of only loading each page it DRIVES the trim-risky components (DataGrid
-  # filter/sort/group/enum-filter, DropDown/DropDownDataGrid/AutoComplete filtering,
-  # PivotDataGrid aggregates, Upload, HtmlEditor, Spreadsheet, Chart, Dialog, Scheduler)
-  # through a real interaction and watches for #blazor-error-ui / pageerror / console.error.
-  # Exercises the reflection / dynamic-LINQ / anonymous-object / [JSInvokable] / interop
-  # paths that a load-only crawl never touches. See e2e/DEMOS_DEEP_FINDINGS.md.
-  #
-  # NON-BLOCKING for now (continue-on-error): DOM interactions can be flaky on a cold
-  # runner. Promote to blocking once it has proven stable across a few runs.
-  demos-deep-interaction-crawl:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-    - uses: actions/checkout@v4
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        dotnet-version: 11.0.x
-    - name: Publish demos host (WASM client trimmed, local Radzen)
-      run: |
-        dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release \
-          -p:RadzenLocalProject=true -p:TrimWasmClient=true \
-          -p:GenerateLlmsTxt=false -p:CopyDemoPagesToWwwroot=false \
-          -o ${{ runner.temp }}/demos-deep
-        mkdir -p ${{ runner.temp }}/demos-deep/wwwroot/demos ${{ runner.temp }}/demos-deep/wwwroot/images
-    - name: Serve published host
-      working-directory: ${{ runner.temp }}/demos-deep
-      env:
-        ASPNETCORE_URLS: http://localhost:8088
-        ASPNETCORE_ENVIRONMENT: Production
-      run: |
-        dotnet RadzenBlazorDemos.Host.dll &
-        for i in $(seq 1 30); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 2; done
-    - name: Deep-interaction crawl of component pages
-      working-directory: e2e
-      env:
-        DEMOS_URL: http://localhost:8088
-        DEMOS_REPORT: ${{ runner.temp }}/demos-deep-crawl.json
-      run: |
-        npm install
-        npx playwright install --with-deps chromium
-        node demos-deep-crawl.mjs
     - name: Upload deep-crawl report
       if: always()
       uses: actions/upload-artifact@v4
