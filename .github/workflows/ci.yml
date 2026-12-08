@@ -13,10 +13,15 @@ permissions:
   contents: read
 
 jobs:
-  # Compile gate: every target framework, analyzers on, warnings as errors.
+  # Compile gate: every target framework, analyzers on, warnings as errors. One job per
+  # framework: three analyzer-heavy compiles in a single job were the slowest thing in CI.
   build:
 
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [net9.0, net10.0, net11.0]
 
     steps:
     - uses: actions/checkout@v4
@@ -27,7 +32,7 @@ jobs:
         dotnet-version: 11.0.x
 
     - name: Build
-      run: dotnet build Radzen.Blazor/Radzen.Blazor.csproj
+      run: dotnet build Radzen.Blazor/Radzen.Blazor.csproj -f ${{ matrix.framework }}
 
   # Runs alongside the build job instead of after it. Only net11.0 is compiled here, and
   # Radzen.Blazor's analyzers are skipped (-p:SkipRadzenAnalyzers=true, see Radzen.Blazor.csproj):
@@ -46,10 +51,19 @@ jobs:
       # Includes TrimmingContractTests (TRIMMING_AUDIT.md). These fail until the audit fixes land.
       run: dotnet test Radzen.Blazor.Tests/Radzen.Blazor.Tests.csproj -p:SkipRadzenAnalyzers=true
 
-    # Runtime trimming gate: publish the console consumer trimmed and run it. Exit 1 until the library
-    # annotates the item-typed component generics with [DynamicallyAccessedMembers]. See e2e/README.md.
+  # Runtime trimming gate: publish the console consumer trimmed and run it. Exit 1 until the library
+  # annotates the item-typed component generics with [DynamicallyAccessedMembers]. See e2e/README.md.
+  trim-console:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 11.0.x
+
     - name: Trimming runtime gate (console)
-      if: ${{ !cancelled() }}
       run: |
         dotnet publish Radzen.Blazor.TrimRuntimeTest/Radzen.Blazor.TrimRuntimeTest.csproj \
           -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true -p:SkipRadzenAnalyzers=true
@@ -115,6 +129,12 @@ jobs:
       uses: actions/setup-dotnet@v4
       with:
         dotnet-version: 11.0.x
+    # Started in the background so the browser download overlaps the publish; awaited below.
+    - name: Start Playwright install
+      working-directory: e2e
+      run: |
+        (npm install && npx playwright install --with-deps chromium; echo $? > "$RUNNER_TEMP/playwright.exit") \
+          > "$RUNNER_TEMP/playwright.log" 2>&1 &
     - name: Publish demos host (WASM client trimmed, local Radzen)
       run: |
         dotnet publish RadzenBlazorDemos.Host/RadzenBlazorDemos.Host.csproj -c Release \
@@ -131,12 +151,12 @@ jobs:
       run: |
         dotnet RadzenBlazorDemos.Host.dll &
         for i in $(seq 1 30); do curl -sf http://localhost:8088/ >/dev/null && break; sleep 2; done
-    - name: Install Playwright
+    - name: Wait for Playwright install
       id: playwright
-      working-directory: e2e
       run: |
-        npm install
-        npx playwright install --with-deps chromium
+        for i in $(seq 1 150); do [ -f "$RUNNER_TEMP/playwright.exit" ] && break; sleep 2; done
+        cat "$RUNNER_TEMP/playwright.log"
+        exit "$(cat "$RUNNER_TEMP/playwright.exit" 2>/dev/null || echo 1)"
     - name: Crawl component pages
       working-directory: e2e
       env:
