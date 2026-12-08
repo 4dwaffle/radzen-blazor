@@ -70,7 +70,10 @@ jobs:
       with:
         dotnet-version: 11.0.x
     - name: Publish WASM app (trimmed)
-      run: dotnet publish Radzen.Blazor.TrimTest/Radzen.Blazor.TrimTest.csproj -c Release
+      # Analyzers and asset compression are skipped: the build job gates the former and a
+      # localhost run does not need the latter. Neither changes what the trimmer does.
+      run: |
+        dotnet publish Radzen.Blazor.TrimTest/Radzen.Blazor.TrimTest.csproj -c Release           -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:EnforceCodeStyleInBuild=false           -p:CompressionEnabled=false
     - name: Serve published app
       run: |
         dotnet tool install -g dotnet-serve
