@@ -2152,6 +2152,21 @@
   <data name="Notification_CloseAriaLabel" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="NotificationCenter_Title" xml:space="preserve">
+    <value>Notifications</value>
+  </data>
+  <data name="NotificationCenter_EmptyText" xml:space="preserve">
+    <value>No notifications</value>
+  </data>
+  <data name="NotificationCenter_ClearAllText" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="NotificationCenter_RemoveAriaLabel" xml:space="preserve">
+    <value>Remove notification</value>
+  </data>
+  <data name="NotificationCenter_UnreadAriaLabel" xml:space="preserve">
+    <value>{0} unread</value>
+  </data>
   <data name="Dialog_CloseAriaLabel" xml:space="preserve">
     <value>Close dialog</value>
   </data>
