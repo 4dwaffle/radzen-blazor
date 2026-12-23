@@ -674,6 +674,44 @@ namespace Radzen.Blazor.Tests
         }
 
         [Fact]
+        public void PivotDataGrid_Average_OfIntegers()
+        {
+            using var ctx = new TestContext();
+            ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+            ctx.JSInterop.SetupModule("_content/Radzen.Blazor/Radzen.Blazor.js");
+
+            var component = ctx.RenderComponent<RadzenPivotDataGrid<SalesData>>(parameters =>
+            {
+                parameters.Add(p => p.Data, new List<SalesData>
+                {
+                    new() { Region = "North", Category = "Home", Year = 1 },
+                    new() { Region = "North", Category = "Home", Year = 4 }
+                });
+                parameters.Add<RenderFragment>(p => p.Rows, builder =>
+                {
+                    builder.OpenComponent<RadzenPivotRow<SalesData>>(0);
+                    builder.AddAttribute(1, "Property", nameof(SalesData.Region));
+                    builder.CloseComponent();
+                });
+                parameters.Add<RenderFragment>(p => p.Columns, builder =>
+                {
+                    builder.OpenComponent<RadzenPivotColumn<SalesData>>(0);
+                    builder.AddAttribute(1, "Property", nameof(SalesData.Category));
+                    builder.CloseComponent();
+                });
+                parameters.Add<RenderFragment>(p => p.Aggregates, builder =>
+                {
+                    builder.OpenComponent<RadzenPivotAggregate<SalesData>>(0);
+                    builder.AddAttribute(1, "Property", nameof(SalesData.Year));
+                    builder.AddAttribute(2, "Aggregate", AggregateFunction.Average);
+                    builder.CloseComponent();
+                });
+            });
+
+            component.WaitForAssertion(() => Assert.Equal(2.5.ToString(), GetValueCellTexts(component, "North")[0]));
+        }
+
+        [Fact]
         public void PivotDataGrid_Min_ComputesCorrectCellValues()
         {
             using var ctx = new TestContext();
