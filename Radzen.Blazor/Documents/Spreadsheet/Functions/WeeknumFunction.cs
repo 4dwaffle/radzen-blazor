@@ -53,12 +53,7 @@ class WeeknumFunction : FormulaFunction
 
         if (returnType == 21)
         {
-            // ISO 8601 week number: Monday as first day, FirstFourDayWeek
-            var week = CultureInfo.InvariantCulture.Calendar.GetWeekOfYear(
-                date,
-                CalendarWeekRule.FirstFourDayWeek,
-                DayOfWeek.Monday);
-            return CellData.FromNumber(week);
+            return CellData.FromNumber(ISOWeek.GetWeekOfYear(date));
         }
 
         // System 1: week containing Jan 1 is week 1, with configurable week start
