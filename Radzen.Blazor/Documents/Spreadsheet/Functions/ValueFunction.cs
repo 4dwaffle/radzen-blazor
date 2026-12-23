@@ -2,7 +2,7 @@
 
 using System;
 using System.Globalization;
-using System.Text;
+using System.Linq;
 
 namespace Radzen.Documents.Spreadsheet;
 
@@ -42,8 +42,7 @@ class ValueFunction : FormulaFunction
         // If boolean, Excel VALUE("TRUE") is #VALUE!; only text date/time/number formats allowed
         var s = arg.GetValueOrDefault<string?>() ?? string.Empty;
 
-        // Try numeric (allow currency/grouping). Invariant parsing does not accept '$', so sanitize.
-        if (double.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var num))
+        if (TryParseNumber(s, out var num))
         {
             return CellData.FromNumber(num);
         }
@@ -55,36 +54,32 @@ class ValueFunction : FormulaFunction
             return CellData.FromNumber(fraction);
         }
 
-        if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt2))
+        if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var dt2))
         {
-            return CellData.FromNumber(dt2.ToNumber());
+            // Without a date the text is a time, which is a fraction of a day
+            return CellData.FromNumber(dt2.Date == DateTime.MinValue ? dt2.TimeOfDay.TotalDays : dt2.ToNumber());
         }
-
-        var sb = StringBuilderCache.Acquire(s.Length);
-
-        foreach (var c in s)
-        {
-            if (char.IsNumber(c) || c == '.' || c == '-' || c == '+' || c == '(' || c == ')')
-            {
-                sb.Append(c);
-            }
-        }
-
-        var sanitized = StringBuilderCache.GetStringAndRelease(sb);
-
-        var isNegativeParen = sanitized.Length >= 2 && sanitized[0] == '(' && sanitized[^1] == ')';
-
-        if (isNegativeParen)
-        {
-            sanitized = sanitized[1..^1];
-        }
-
-        if (double.TryParse(sanitized, NumberStyles.Number | NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out num))
-        {
-            return CellData.FromNumber(isNegativeParen ? -num : num);
-        }
-
 
         return CellData.FromError(CellError.Value);
+    }
+
+    private static bool TryParseNumber(string text, out double number)
+    {
+        text = string.Concat(text.Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.CurrencySymbol)).Trim();
+
+        var isPercent = text.EndsWith('%', StringComparison.Ordinal);
+
+        if (!double.TryParse(isPercent ? text[..^1] : text, NumberStyles.Number | NumberStyles.AllowParentheses | NumberStyles.AllowExponent,
+            CultureInfo.InvariantCulture, out number))
+        {
+            return false;
+        }
+
+        if (isPercent)
+        {
+            number /= 100;
+        }
+
+        return true;
     }
 }
