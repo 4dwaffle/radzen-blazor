@@ -25,6 +25,15 @@ namespace Radzen.Blazor.Tests
             public int Priority { get; set; }
         }
 
+        [Fact]
+        public void Average_SupportsIntegerTypes()
+        {
+            Assert.Equal(1.5, (double)new[] { 1, 2 }.AsQueryable().Average(typeof(int)));
+            Assert.Equal(1.5, (double)new int?[] { 1, 2 }.AsQueryable().Average(typeof(int?)));
+            Assert.Equal(1.5, (double)new[] { 1L, 2L }.AsQueryable().Average(typeof(long)));
+            Assert.Equal(1.5m, (decimal)new[] { 1m, 2m }.AsQueryable().Average(typeof(decimal)));
+        }
+
         private class Order
         {
             public DateTime? OrderDate { get; set; }

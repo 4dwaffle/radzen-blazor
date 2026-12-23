@@ -520,8 +520,7 @@ namespace Radzen
                 .First(mi =>
                     mi.GetParameters().Length == 1 &&
                     mi.GetParameters()[0].ParameterType.IsGenericType &&
-                    mi.GetParameters()[0].ParameterType.GetGenericArguments()[0] == type &&
-                    mi.ReturnType == type);
+                    mi.GetParameters()[0].ParameterType.GetGenericArguments()[0] == type);
 
             return source.Provider.Execute(Expression.Call(null, methodInfo, source.Expression))!;
         }
