@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using System;
 using System.Threading.Tasks;
 
 namespace Radzen.Blazor
@@ -6,7 +7,7 @@ namespace Radzen.Blazor
     /// <summary>
     /// RadzenRadialGaugeScalePointer component.
     /// </summary>
-    public partial class RadzenRadialGaugeScalePointer : ComponentBase
+    public partial class RadzenRadialGaugeScalePointer : ComponentBase, IDisposable
     {
         /// <summary>
         /// Gets or sets the fill.
@@ -114,6 +115,13 @@ namespace Radzen.Blazor
             base.OnInitialized();
 
             Gauge?.AddPointer(this);
+        }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            Gauge?.RemovePointer(this);
+            GC.SuppressFinalize(this);
         }
 
         /// <inheritdoc />

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using System;
 using System.Threading.Tasks;
 
 namespace Radzen.Blazor
@@ -6,7 +7,7 @@ namespace Radzen.Blazor
     /// <summary>
     /// RadzenArcGaugeScaleValue component.
     /// </summary>
-    public partial class RadzenArcGaugeScaleValue : ComponentBase
+    public partial class RadzenArcGaugeScaleValue : ComponentBase, IDisposable
     {
         /// <summary>
         /// Gets or sets the value.
@@ -78,6 +79,14 @@ namespace Radzen.Blazor
 
             Gauge?.AddValue(this);
         }
+
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            Gauge?.RemoveValue(this);
+            GC.SuppressFinalize(this);
+        }
+
         /// <inheritdoc />
         public override async Task SetParametersAsync(ParameterView parameters)
         {

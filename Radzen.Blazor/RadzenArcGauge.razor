@@ -62,6 +62,14 @@
         }
     }
 
+    internal void RemoveValue(RadzenArcGaugeScaleValue value)
+    {
+        if (Values.Remove(value))
+        {
+            StateHasChanged();
+        }
+    }
+
     protected override string GetComponentCssClass()
     {
         return $"rz-arc-gauge";
