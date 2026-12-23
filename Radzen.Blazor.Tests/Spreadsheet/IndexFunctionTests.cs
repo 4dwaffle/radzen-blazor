@@ -7,6 +7,22 @@ public class IndexFunctionTests
 {
     readonly Worksheet sheet = new(10, 10);
 
+    [Theory]
+    [InlineData("=INDEX(A2:B2,2)", "Lemons")]
+    [InlineData("=INDEX(A2:B2,1,2)", "Lemons")]
+    [InlineData("=INDEX(A2:B2,MATCH(\"Lemons\",A2:B2,0))", "Lemons")]
+    [InlineData("=INDEX(A2:A3,2)", "Bananas")]
+    [InlineData("=INDEX(A2:A2,1)", "Apples")]
+    [InlineData("=INDEX(A2:B2,3)", CellError.Ref)]
+    public void ShouldUseLoneIndexAsColumnOfSingleRow(string formula, object expected)
+    {
+        Seed();
+
+        sheet.Cells["C1"].Formula = formula;
+
+        Assert.Equal(expected, sheet.Cells["C1"].Value);
+    }
+
     void Seed()
     {
         sheet.Cells["A2"].Value = "Apples";
