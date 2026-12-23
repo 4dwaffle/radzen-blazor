@@ -106,7 +106,7 @@ namespace Radzen
 
         private void OnThemeChanged()
         {
-            var expiration = DateTime.Now.Add(options.Duration);
+            var expiration = DateTime.UtcNow.Add(options.Duration);
             var cookie = $"{options.Name}={themeService.Theme}; expires={expiration:R}; path=/";
 
             if (options.SameSite.HasValue)

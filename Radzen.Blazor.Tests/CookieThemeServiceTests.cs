@@ -1,6 +1,9 @@
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using System;
+using System.Globalization;
+using System.Linq;
 using Xunit;
 
 namespace Radzen.Blazor.Tests
@@ -46,6 +49,24 @@ namespace Radzen.Blazor.Tests
             using var cookieThemeService = new CookieThemeService(ctx.JSInterop.JSRuntime, themeService, Options.Create(new CookieThemeServiceOptions()));
 
             Assert.Equal("material", themeService.Theme);
+        }
+
+        [Fact]
+        public void CookieThemeService_WritesExpiryInUtc()
+        {
+            using var ctx = new TestContext();
+            var themeService = CreateThemeService(ctx, "");
+            var options = new CookieThemeServiceOptions { Duration = TimeSpan.FromHours(1) };
+
+            using var cookieThemeService = new CookieThemeService(ctx.JSInterop.JSRuntime, themeService, Options.Create(options));
+
+            themeService.SetTheme("dark");
+
+            var cookie = (string)ctx.JSInterop.Invocations["Radzen.setCookie"].Single().Arguments[0]!;
+            var expires = cookie.Split("; ").Single(part => part.StartsWith("expires=", StringComparison.Ordinal))["expires=".Length..];
+            var expiration = DateTimeOffset.ParseExact(expires, "R", CultureInfo.InvariantCulture);
+
+            Assert.Equal(DateTime.UtcNow.AddHours(1), expiration.UtcDateTime, TimeSpan.FromMinutes(1));
         }
     }
 }
