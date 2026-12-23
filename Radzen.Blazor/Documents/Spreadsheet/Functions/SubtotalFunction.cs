@@ -46,6 +46,11 @@ class SubtotalFunction : FormulaFunction
 
         for (int i = 0; i < values.Count; i++)
         {
+            if (excludeHidden && rangeList is not null && rangeList.IsRowHiddenAt(i))
+            {
+                continue;
+            }
+
             var cell = values[i];
 
             if (cell.IsError)
@@ -56,14 +61,6 @@ class SubtotalFunction : FormulaFunction
             if (!cell.IsEmpty)
             {
                 nonEmptyCount++;
-            }
-
-            if (excludeHidden && rangeList is not null)
-            {
-                if (rangeList.IsRowHiddenAt(i))
-                {
-                    continue;
-                }
             }
 
             if (cell.Type == CellDataType.Number)

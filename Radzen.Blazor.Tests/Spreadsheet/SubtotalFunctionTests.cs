@@ -92,4 +92,34 @@ public class SubtotalFunctionTests
         sheet.Cells["B1"].Formula = "=SUBTOTAL(109,A2:A5)";
         Assert.Equal(290d, sheet.Cells["B1"].Value); // 120 + 150 + 20 (excludes hidden 10)
     }
+
+    [Fact]
+    public void ShouldNotCountHiddenRowsWith103()
+    {
+        sheet.Cells["A2"].Value = 120;
+        sheet.Cells["A3"].Value = "x";
+        sheet.Cells["A4"].Value = 150;
+        sheet.Rows.Hide(2); // hide row 3 (A3)
+
+        sheet.Cells["B1"].Formula = "=SUBTOTAL(103,A2:A4)";
+        sheet.Cells["B2"].Formula = "=SUBTOTAL(3,A2:A4)";
+
+        Assert.Equal(2d, sheet.Cells["B1"].Value);
+        Assert.Equal(3d, sheet.Cells["B2"].Value);
+    }
+
+    [Fact]
+    public void ShouldIgnoreErrorsInHiddenRowsWith109()
+    {
+        sheet.Cells["A2"].Value = 120;
+        sheet.Cells["A3"].Formula = "=1/0";
+        sheet.Cells["A4"].Value = 150;
+        sheet.Rows.Hide(2); // hide row 3 (A3)
+
+        sheet.Cells["B1"].Formula = "=SUBTOTAL(109,A2:A4)";
+        sheet.Cells["B2"].Formula = "=SUBTOTAL(9,A2:A4)";
+
+        Assert.Equal(270d, sheet.Cells["B1"].Value);
+        Assert.Equal(CellError.Div0, sheet.Cells["B2"].Value);
+    }
 }
