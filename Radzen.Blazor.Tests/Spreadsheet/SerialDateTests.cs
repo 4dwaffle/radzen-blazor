@@ -7,6 +7,21 @@ namespace Radzen.Blazor.Spreadsheet.Tests;
 public class SerialDateTests
 {
     [Fact]
+    public void EveryMinuteOfADay_RoundTripsAndFormats()
+    {
+        var day = new DateTime(2024, 1, 1);
+
+        for (var minute = 0; minute < 24 * 60; minute++)
+        {
+            var expected = day.AddMinutes(minute);
+            var serial = expected.ToNumber();
+
+            Assert.Equal(expected, serial.ToDate());
+            Assert.Equal($"{expected:HH:mm:ss}", NumberFormat.Apply("hh:mm:ss", serial, CellDataType.Number));
+        }
+    }
+
+    [Fact]
     public void Jan1_1900_ShouldBeSerial1()
     {
         Assert.Equal(1d, new DateTime(1900, 1, 1).ToNumber());
