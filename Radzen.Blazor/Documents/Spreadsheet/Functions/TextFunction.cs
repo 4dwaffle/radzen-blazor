@@ -2,7 +2,6 @@
 
 using System;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace Radzen.Documents.Spreadsheet;
 
@@ -42,12 +41,10 @@ class TextFunction : FormulaFunction
             return CellData.FromError(CellError.Value);
         }
 
-        // Handle date/time formatting tokens -> map Excel-like tokens to .NET
-        if (ContainsDateTimeTokens(format))
+        if (NumberFormat.IsDateFormat(format))
         {
-            var dt = GetDateTimeFromValue(valueArg);
-            var net = ConvertExcelDateFormatToDotNet(format!);
-            return CellData.FromString(dt.ToString(net, CultureInfo.InvariantCulture));
+            var text = NumberFormat.Apply(format, GetDateTimeFromValue(valueArg), CellDataType.Date, CultureInfo.InvariantCulture);
+            return CellData.FromString(text ?? string.Empty);
         }
 
         if (!TryCoerceToDouble(valueArg, out var number))
@@ -81,16 +78,6 @@ class TextFunction : FormulaFunction
         return false;
     }
 
-    private static bool ContainsDateTimeTokens(string format)
-    {
-        var f = format.ToUpperInvariant();
-        return f.Contains('Y', StringComparison.Ordinal) ||
-               f.Contains('D', StringComparison.Ordinal) ||
-               f.Contains('H', StringComparison.Ordinal) ||
-               f.Contains('S', StringComparison.Ordinal) ||
-               f.Contains("AM/PM", StringComparison.Ordinal);
-    }
-
     private static DateTime GetDateTimeFromValue(CellData valueArg)
     {
         if (valueArg.Type == CellDataType.Date)
@@ -107,48 +94,5 @@ class TextFunction : FormulaFunction
             return n.ToDate();
         }
         return new DateTime(1900, 1, 1);
-    }
-
-    private static string ConvertExcelDateFormatToDotNet(string format)
-    {
-        // Normalize case for keywords
-        string f = format;
-
-        // AM/PM -> tt
-        f = Regex.Replace(f, "AM/PM", "tt", RegexOptions.IgnoreCase);
-
-        // Day of week: DDDD -> dddd, DDD -> ddd
-        f = Regex.Replace(f, "DDDD", "dddd", RegexOptions.IgnoreCase);
-        f = Regex.Replace(f, "DDD", "ddd", RegexOptions.IgnoreCase);
-
-        // Day numeric: DD -> dd
-        f = Regex.Replace(f, "DD", "dd", RegexOptions.IgnoreCase);
-
-        // Year: YYYY -> yyyy, YY -> yy
-        f = Regex.Replace(f, "YYYY", "yyyy", RegexOptions.IgnoreCase);
-        f = Regex.Replace(f, "YY", "yy", RegexOptions.IgnoreCase);
-
-        // Hours: if tt present => 12-hour 'h', else 24-hour 'H'
-        var hasTt = f.Contains("tt", StringComparison.Ordinal);
-        f = Regex.Replace(f, "HH", hasTt ? "hh" : "HH", RegexOptions.IgnoreCase);
-        f = Regex.Replace(f, "H", hasTt ? "h" : "H", RegexOptions.IgnoreCase);
-
-        // Minutes vs Months: if hours present, treat M as minutes; else months
-        var hasHours = Regex.IsMatch(f, "h", RegexOptions.IgnoreCase) || Regex.IsMatch(f, "H", RegexOptions.IgnoreCase);
-        if (hasHours)
-        {
-            f = Regex.Replace(f, "MM", "mm");
-            f = Regex.Replace(f, "M", "m");
-        }
-        else
-        {
-            // Ensure months tokens are uppercase MM/M
-            f = Regex.Replace(f, "mm", "MM");
-        }
-
-        // Seconds: SS -> ss
-        f = Regex.Replace(f, "SS", "ss", RegexOptions.IgnoreCase);
-
-        return f;
     }
 }
