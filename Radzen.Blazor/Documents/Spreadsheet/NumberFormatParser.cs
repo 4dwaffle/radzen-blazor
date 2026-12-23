@@ -285,7 +285,7 @@ static class NumberFormatParser
     {
         var tokens = new List<FormatToken>();
         var i = 0;
-        var hasH = false;
+        var afterHour = false;
 
         while (i < section.Length)
         {
@@ -347,6 +347,7 @@ static class NumberFormatParser
             {
                 var len = ConsumeRun(section, i, c);
                 tokens.Add(new FormatToken(TokenType.Year, section.Substring(i, len)));
+                afterHour = false;
                 i += len;
                 continue;
             }
@@ -355,13 +356,14 @@ static class NumberFormatParser
             {
                 var len = ConsumeRun(section, i, c);
                 tokens.Add(new FormatToken(TokenType.Day, section.Substring(i, len)));
+                afterHour = false;
                 i += len;
                 continue;
             }
 
             if (c is 'h' or 'H')
             {
-                hasH = true;
+                afterHour = true;
                 var len = ConsumeRun(section, i, c);
                 tokens.Add(new FormatToken(TokenType.Hour, section.Substring(i, len)));
                 i += len;
@@ -372,6 +374,7 @@ static class NumberFormatParser
             {
                 var len = ConsumeRun(section, i, c);
                 tokens.Add(new FormatToken(TokenType.Second, section.Substring(i, len)));
+                afterHour = false;
                 i += len;
                 continue;
             }
@@ -384,7 +387,7 @@ static class NumberFormatParser
                 // Determine if this is month or minute
                 // m is minute if preceded by h or followed by s
                 var isMinute = false;
-                if (hasH)
+                if (afterHour)
                 {
                     isMinute = true;
                 }
@@ -408,6 +411,7 @@ static class NumberFormatParser
                 }
 
                 tokens.Add(new FormatToken(isMinute ? TokenType.Minute : TokenType.Month, text));
+                afterHour = false;
                 i += len;
                 continue;
             }
