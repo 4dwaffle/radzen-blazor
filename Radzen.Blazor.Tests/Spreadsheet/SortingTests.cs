@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Xunit;
 
 using Radzen.Documents.Spreadsheet;
@@ -6,6 +8,36 @@ namespace Radzen.Blazor.Spreadsheet.Tests;
 public class SortingTests
 {
     private readonly Worksheet sheet = new(5, 5);
+
+    [Theory]
+    [InlineData(SortOrder.Ascending)]
+    [InlineData(SortOrder.Descending)]
+    public void Should_SortDatesChronologically(SortOrder order)
+    {
+        var dates = new[] { new DateTime(2024, 2, 1), new DateTime(2023, 12, 1), new DateTime(2024, 10, 1) };
+
+        for (var i = 0; i < dates.Length; i++)
+        {
+            sheet.Cells[i, 0].Value = dates[i];
+        }
+
+        sheet.Sort(RangeRef.Parse("A1:A3"), order);
+
+        var expected = order == SortOrder.Ascending ? dates.Order() : dates.OrderDescending();
+        Assert.Equal(expected.Cast<object>(), Enumerable.Range(0, 3).Select(row => sheet.Cells[row, 0].Value));
+    }
+
+    [Fact]
+    public void Should_SortDatesTogetherWithSerialNumbers()
+    {
+        sheet.Cells[0, 0].Value = new DateTime(2024, 2, 1);
+        sheet.Cells[1, 0].Value = new DateTime(2024, 1, 1).ToNumber();
+
+        sheet.Sort(RangeRef.Parse("A1:A2"), SortOrder.Ascending);
+
+        Assert.Equal(new DateTime(2024, 1, 1).ToNumber(), sheet.Cells[0, 0].Value);
+        Assert.Equal(new DateTime(2024, 2, 1), sheet.Cells[1, 0].Value);
+    }
 
     [Fact]
     public void Should_SortStringsInAscendingOrder()
