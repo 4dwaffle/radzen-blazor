@@ -9948,13 +9948,13 @@ Radzen.createVirtualItemContainer = (scrollable, content, ref) => {
   var scrollHeight = scrollable.scrollHeight;
   var scrollWidth = scrollable.scrollWidth;
 
-  content.addEventListener('mousewheel', function (e) {
+  content.addEventListener('wheel', function (e) {
     scrollable.scrollBy({
       top: e.deltaY,
       left: e.deltaX
     });
     e.preventDefault();
-  });
+  }, { passive: false });
 
   Radzen.observeScroll(scrollable, function (scrollLeft, scrollTop) {
     return ref.invokeMethodAsync('OnScroll', scrollLeft, scrollTop);
