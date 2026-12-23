@@ -1,6 +1,7 @@
 #nullable enable
 
 using System;
+using System.Globalization;
 
 namespace Radzen.Documents.Spreadsheet;
 
@@ -76,16 +77,22 @@ abstract class RoundFunctionBase : FormulaFunction
         if (d >= 0)
         {
             var factor = Math.Pow(10, d);
-            var rounded = Round(Math.Abs(n) * factor);
+            var rounded = Round(RemoveBinaryNoise(Math.Abs(n) * factor));
             result = Math.Sign(n) * rounded / factor;
         }
         else
         {
             var factor = Math.Pow(10, -d);
-            var rounded = Round(Math.Abs(n) / factor);
+            var rounded = Round(RemoveBinaryNoise(Math.Abs(n) / factor));
             result = Math.Sign(n) * rounded * factor;
         }
 
         return CellData.FromNumber(result);
     }
+
+    // 1.1 * 100 is 110.00000000000001, which ROUNDUP would take to 111. Excel works with 15 significant
+    // digits. From 1e15 on those no longer hold the whole integer part, so leave such values alone.
+    private static double RemoveBinaryNoise(double value) => value < 1e15
+        ? double.Parse(value.ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+        : value;
 }

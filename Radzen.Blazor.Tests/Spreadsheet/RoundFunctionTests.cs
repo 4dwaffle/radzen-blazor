@@ -7,6 +7,23 @@ public class RoundFunctionTests
 {
     readonly Worksheet sheet = new(10, 10);
 
+    [Theory]
+    [InlineData("=ROUND(1.005,2)", 1.01)]
+    [InlineData("=ROUND(0-1.005,2)", -1.01)]
+    [InlineData("=ROUNDUP(1.1,2)", 1.1)]
+    [InlineData("=ROUNDUP(2.2,2)", 2.2)]
+    [InlineData("=ROUNDUP(1.101,2)", 1.11)]
+    [InlineData("=ROUNDDOWN(4.35,2)", 4.35)]
+    [InlineData("=ROUNDDOWN(4.349,2)", 4.34)]
+    [InlineData("=TRUNC(4.35,2)", 4.35)]
+    [InlineData("=ROUNDDOWN(1234567890123456,0)", 1234567890123456d)]
+    public void ShouldNotRoundOnBinaryNoise(string formula, double expected)
+    {
+        sheet.Cells["A1"].Formula = formula;
+
+        Assert.Equal(expected, sheet.Cells["A1"].Value);
+    }
+
     [Fact]
     public void ShouldRoundToOneDecimalPlace()
     {
