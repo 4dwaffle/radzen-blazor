@@ -56,6 +56,14 @@
         }
     }
 
+    internal void RemovePointer(RadzenRadialGaugeScalePointer pointer)
+    {
+        if (Pointers.Remove(pointer))
+        {
+            StateHasChanged();
+        }
+    }
+
     protected override string GetComponentCssClass()
     {
         return $"rz-gauge";
