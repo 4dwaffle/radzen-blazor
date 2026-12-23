@@ -27,6 +27,25 @@ public class FormulaEvaluationTests
         Assert.Equal(2d, sheet.Cells["A1"].Value);
     }
 
+    [Theory]
+    [InlineData("=SUM(A1:B2)", 10d)]
+    [InlineData("=SUM(B2:A1)", 10d)]
+    [InlineData("=SUM(B1:A2)", 10d)]
+    [InlineData("=SUM(A2:B1)", 10d)]
+    [InlineData("=SUM(A2:A1)", 4d)]
+    [InlineData("=SUM(B1:A1)", 3d)]
+    [InlineData("=COLUMNS(B1:A2)", 2d)]
+    public void ShouldEvaluateRangeWithCornersInAnyOrder(string formula, double expected)
+    {
+        sheet.Cells["A1"].Value = 1;
+        sheet.Cells["B1"].Value = 2;
+        sheet.Cells["A2"].Value = 3;
+        sheet.Cells["B2"].Value = 4;
+        sheet.Cells["D4"].Formula = formula;
+
+        Assert.Equal(expected, sheet.Cells["D4"].Value);
+    }
+
     [Fact]
     public void ShouldNotEvaluateFormulaIfEditing()
     {

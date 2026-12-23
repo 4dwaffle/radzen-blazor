@@ -896,11 +896,8 @@ class FormulaEvaluator(Worksheet sheet, Cell currentCell, Recalculation? recalcu
             }
         }
 
-        if (start.Row > end.Row || (start.Row == end.Row && start.Column > end.Column))
-        {
-            value = CellData.FromError(CellError.Value);
-            return;
-        }
+        (start, end) = (new CellRef(Math.Min(start.Row, end.Row), Math.Min(start.Column, end.Column)),
+            new CellRef(Math.Max(start.Row, end.Row), Math.Max(start.Column, end.Column)));
 
         if (start.Row >= Worksheet.MaxRows || end.Row >= Worksheet.MaxRows || start.Column >= Worksheet.MaxColumns || end.Column >= Worksheet.MaxColumns)
         {
