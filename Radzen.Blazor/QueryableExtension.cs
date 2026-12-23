@@ -1405,6 +1405,11 @@ namespace Radzen
                                     filterValue is Guid ? ((Guid)filterValue).ToString() : 
                                         filterValue!, typeof(string), CultureInfo.InvariantCulture);
 
+            if (column.FilterPropertyType == typeof(string))
+            {
+                value = value?.Replace("'", "''", StringComparison.Ordinal);
+            }
+
             if (column.Grid.FilterCaseSensitivity == FilterCaseSensitivity.CaseInsensitive && column.FilterPropertyType == typeof(string))
             {
                 property = $"tolower({property})";
@@ -1492,13 +1497,13 @@ namespace Radzen
                 };
 
                 var enumerableValueAsString = "(" + String.Join(",",
-                        elementType == typeof(string) ? enumerableValue.Cast<string>().Select(i => $@"'{i}'").Cast<object>()
+                        elementType == typeof(string) ? enumerableValue.Cast<string>().Select(i => ODataTerm.Quote(i ?? "")).Cast<object>()
                         : (isDateTimeElement || isDateOnlyElement) ? enumerableValue.Cast<object>().Select(i => (object)formatElement(i))
                         : enumerableValue.Cast<object>()) + ")";
 
                 var enumerableValueAsStringOrForAny = String.Join(" or ",
                     (enumerableValue.ElementType == typeof(string) ? enumerableValue.Cast<string>()
-                        .Select(i => $@"i/{property} eq '{i}'").Cast<object>() : enumerableValue.Cast<object>().Select(i => $@"i/{property} eq {i}").Cast<object>()));
+                        .Select(i => $"i/{property} eq {ODataTerm.Quote(i ?? "")}").Cast<object>() : enumerableValue.Cast<object>().Select(i => $@"i/{property} eq {i}").Cast<object>()));
 
                 if (enumerableValue.Cast<object>().Any() && columnFilterOperator == FilterOperator.Contains)
                 {
@@ -2103,7 +2108,7 @@ namespace Radzen
                         var firstItemType = enumerableValue.Cast<object>().Any() ? enumerableValue.FirstOrDefault().GetType() : typeof(object);
 
                         var enumerableValueAsString = "(" + String.Join(",",
-                                (enumerableValue.ElementType == typeof(string) || firstItemType == typeof(string) ? enumerableValue.Cast<string>().Select(i => $@"'{i}'").Cast<object>() : enumerableValue.Cast<object>())) + ")";
+                                (enumerableValue.ElementType == typeof(string) || firstItemType == typeof(string) ? enumerableValue.Cast<string>().Select(i => ODataTerm.Quote(i ?? "")).Cast<object>() : enumerableValue.Cast<object>())) + ")";
 
                         if (enumerableValue.Cast<object>().Any() && filter.FilterOperator == FilterOperator.Contains)
                         {
@@ -2116,9 +2121,10 @@ namespace Radzen
                     }
                     else
                     {
+                        var text = ODataTerm.Quote($"{filter.FilterValue}");
                         var expression = filterCaseSensitivity == FilterCaseSensitivity.CaseInsensitive ?
-                            $"{ODataFilterOperators[filter.FilterOperator.Value]}({property}, tolower('{filter.FilterValue}'))" :
-                            $"{ODataFilterOperators[filter.FilterOperator.Value]}({property}, '{filter.FilterValue}')";
+                            $"{ODataFilterOperators[filter.FilterOperator.Value]}({property}, tolower({text}))" :
+                            $"{ODataFilterOperators[filter.FilterOperator.Value]}({property}, {text})";
 
                         if (filter.FilterOperator == FilterOperator.DoesNotContain)
                         {
@@ -2147,7 +2153,7 @@ namespace Radzen
                     }
                     else if (filterPropertyType == typeof(string) || PropertyAccess.IsEnum(filterPropertyType) || PropertyAccess.IsNullableEnum(filterPropertyType))
                     {
-                        value = $"'{value}'";
+                        value = ODataTerm.Quote(value);
                     }
                     else if (filterPropertyType == typeof(DateTime) || filterPropertyType == typeof(DateTime?))
                     {
