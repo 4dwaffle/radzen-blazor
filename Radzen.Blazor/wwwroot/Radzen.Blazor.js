@@ -3346,23 +3346,13 @@ window.Radzen = {
             currentPopup.parent = lastPopup.parent;
         }
 
-        if(e.type == 'contextmenu' || !e.target || !closeOnDocumentClick) return;
+        if (!e.target || !closeOnDocumentClick) return;
         if (!/Android/i.test(navigator.userAgent) &&
             !['input', 'textarea'].includes(document.activeElement ? document.activeElement.tagName.toLowerCase() : '') && e.type == 'resize') {
             Radzen.closePopup(currentPopup.id, currentPopup.instance, currentPopup.callback, e);
             return;
         }
 
-        var closestLink = e.target.closest && (e.target.closest('.rz-link') || e.target.closest('.rz-navigation-item-link'));
-        if (e.type == 'resize' && !/Android/i.test(navigator.userAgent) &&
-            !['input', 'textarea'].includes(document.activeElement ? document.activeElement.tagName.toLowerCase() : '')) {
-            if (closestLink && closestLink.closest && closestLink.closest('a') && e.button == 0) {
-                closestLink.closest('a').click();
-                Radzen.closeAllPopups();
-            } else {
-                Radzen.closeAllPopups();
-            }
-        }
         if (currentPopup.parent) {
           if (e.type == 'mousedown' && !currentPopup.parent.contains(e.target) && !currentPopup.contains(e.target)) {
               Radzen.closePopup(currentPopup.id, currentPopup.instance, currentPopup.callback, e);
@@ -3465,11 +3455,6 @@ window.Radzen = {
             p.addEventListener('scroll', Radzen.closeAllPopups);
         }
         p = p.parentElement;
-    }
-
-    if (!parent) {
-        document.removeEventListener('contextmenu', Radzen[id]);
-        document.addEventListener('contextmenu', Radzen[id]);
     }
 
     if (autoFocusFirstElement) {
@@ -3697,7 +3682,6 @@ window.Radzen = {
       delete popup.__radzenHome;
     }
     document.removeEventListener('mousedown', Radzen[id]);
-    document.removeEventListener('contextmenu', Radzen[id]);
     window.removeEventListener('resize', Radzen[id]);
     Radzen[id] = null;
     Radzen.popups = (Radzen.popups || []).filter(function (obj) {

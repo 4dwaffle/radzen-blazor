@@ -51,6 +51,25 @@ const cases = await page.evaluate(() => {
     Radzen.destroyPopup('orphan');
     results['a popup whose home was removed leaves the page'] = !orphan.isConnected;
 
+    const documentListeners = [];
+    const { addEventListener, removeEventListener } = document;
+    document.addEventListener = function (type, listener, options) {
+        documentListeners.push({ type, listener });
+        addEventListener.call(document, type, listener, options);
+    };
+    document.removeEventListener = function (type, listener, options) {
+        const index = documentListeners.findIndex(added => added.type === type && added.listener === listener);
+        if (index >= 0) documentListeners.splice(index, 1);
+        removeEventListener.call(document, type, listener, options);
+    };
+    render('parentless', home);
+    Radzen.openPopup(null, 'parentless', false, null, 10, 10);
+    Radzen.closePopup('parentless');
+    Radzen.destroyPopup('parentless');
+    delete document.addEventListener;
+    delete document.removeEventListener;
+    results['a popup without a parent leaves no document listeners behind'] = documentListeners.length === 0;
+
     return results;
 });
 
