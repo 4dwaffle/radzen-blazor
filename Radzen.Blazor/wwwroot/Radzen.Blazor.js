@@ -4572,7 +4572,7 @@ window.Radzen = {
         var value = inputStart + fraction * (inputEnd - inputStart);
 
         if (ref.navLabelIsDate) {
-            // .NET ticks -> JavaScript Date
+            // .NET ticks -> JavaScript Date. Ticks have no time zone, so read it back as UTC.
             var ticksToMs = value / 10000 - 62135596800000;
             var d = new Date(ticksToMs);
 
@@ -4581,10 +4581,10 @@ window.Radzen = {
             // Extract the format from "{0:MM/dd/yyyy}"
             format = format.replace(/^\{0:/, '').replace(/\}$/, '');
 
-            var month = d.getMonth();
+            var month = d.getUTCMonth();
             var monthNumber = month + 1;
-            var day = d.getDate();
-            var hours24 = d.getHours();
+            var day = d.getUTCDate();
+            var hours24 = d.getUTCHours();
             var hours12 = hours24 % 12 || 12;
 
             var monthNames = [
@@ -4597,7 +4597,7 @@ window.Radzen = {
                 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
             ];
 
-            var year = d.getFullYear();
+            var year = d.getUTCFullYear();
 
             // Single-pass tokenizer. Quoted literals are preserved
             return format.replace(
@@ -4639,10 +4639,10 @@ window.Radzen = {
                             return String(hours12).padStart(2, '0');
 
                         case 'mm':
-                            return String(d.getMinutes()).padStart(2, '0');
+                            return String(d.getUTCMinutes()).padStart(2, '0');
 
                         case 'ss':
-                            return String(d.getSeconds()).padStart(2, '0');
+                            return String(d.getUTCSeconds()).padStart(2, '0');
 
                         case 'tt':
                             return hours24 < 12 ? 'AM' : 'PM';
