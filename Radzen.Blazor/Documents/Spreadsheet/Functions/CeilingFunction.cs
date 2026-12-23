@@ -38,6 +38,6 @@ class CeilingFunction : FormulaFunction
         }
 
         // Rounds away from zero to the nearest multiple of significance.
-        return CellData.FromNumber(Math.Ceiling(number / significance) * significance);
+        return CellData.FromNumber(SignificantDigits.Round(Math.Ceiling(SignificantDigits.Round(number / significance)) * significance));
     }
 }
