@@ -233,6 +233,10 @@ public partial class Worksheet
             return -1;
         }
 
+        // Dates compare by serial number, also against numbers
+        x = x is DateTime xDate ? xDate.ToNumber() : x;
+        y = y is DateTime yDate ? yDate.ToNumber() : y;
+
         if (x is double dx && y is double dy)
         {
             return dx.CompareTo(dy);
