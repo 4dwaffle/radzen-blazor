@@ -1,6 +1,7 @@
 using System;
 using Microsoft.AspNetCore.Components;
 using System.Collections.Generic;
+using System.Linq;
 
 using Radzen.Documents.Spreadsheet;
 namespace Radzen.Blazor.Spreadsheet;
@@ -37,11 +38,14 @@ public partial class SheetEditorHighlight : ComponentBase
 
             if (token.Type != FormulaTokenType.Whitespace)
             {
+                var start = token.Start + token.LeadingTrivia.Sum(trivia => trivia.Text.Length);
+                var end = token.End - token.TrailingTrivia.Sum(trivia => trivia.Text.Length);
+
                 var highlightToken = new HighlightToken
                 {
-                    // Use the raw lexed text so the highlight overlay aligns with the input and
-                    // keeps a cross-sheet reference's worksheet prefix (Address.ToString() drops it).
-                    Text = token.Value,
+                    // Use the source text so the highlight overlay aligns with the input and keeps the quotes
+                    // of strings and a cross-sheet reference's worksheet prefix.
+                    Text = Value[start..end],
                     Class = GetTokenClassName(token.Type),
                     Style = GetTokenStyle(token.Type, refCount)
                 };

@@ -1,3 +1,4 @@
+using System.Linq;
 using Bunit;
 using Xunit;
 
@@ -36,6 +37,19 @@ public class FormulaDisplayTests
         // The syntax-highlight overlay must keep the worksheet prefix (it previously rendered
         // the bare cell address, dropping 'Q1 Sales'!).
         Assert.Contains("'Q1 Sales'!B2", cut.Markup);
+    }
+
+    [Theory]
+    [InlineData("=IF(A1=\"x\",1)")]
+    [InlineData("= SUM( 'Q1 Sales'!B2:D2 ) & \" total\" ")]
+    [InlineData("=IF(A1=\"unclosed")]
+    public void Highlight_ShowsTheFormulaAsTyped(string formula)
+    {
+        using var ctx = new TestContext();
+
+        var cut = ctx.RenderComponent<SheetEditorHighlight>(parameters => parameters.Add(p => p.Value, formula));
+
+        Assert.Equal(formula, string.Concat(cut.FindAll("span").Select(span => span.TextContent)));
     }
 
     [Fact]
