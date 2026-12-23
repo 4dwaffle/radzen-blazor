@@ -826,6 +826,27 @@ namespace Radzen.Blazor.Tests
             Assert.Equal(6, component.FindAll("td.rz-calendar-week-number").Count());
         }
 
+        [Theory]
+        [InlineData("de-DE", 2025, 1, "1,2,3,4,5,6")]
+        [InlineData("de-DE", 2024, 12, "48,49,50,51,52,1")]
+        [InlineData("de-DE", 2027, 1, "53,1,2,3,4,5")]
+        [InlineData("en-US", 2025, 1, "53,2,3,4,5,6")]
+        public void DatePicker_ShowCalendarWeek_WeekNumbersAroundNewYear(string culture, int year, int month, string expected)
+        {
+            using var ctx = new TestContext();
+            ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+            ctx.JSInterop.SetupModule("_content/Radzen.Blazor/Radzen.Blazor.js");
+
+            var component = ctx.RenderComponent<RadzenDatePicker<DateTime>>(parameters =>
+            {
+                parameters.Add(p => p.ShowCalendarWeek, true);
+                parameters.Add(p => p.Culture, CultureInfo.GetCultureInfo(culture));
+                parameters.Add(p => p.Value, new DateTime(year, month, 15));
+            });
+
+            Assert.Equal(expected, string.Join(",", component.FindAll("td.rz-calendar-week-number").Select(cell => cell.TextContent.Trim())));
+        }
+
         [Fact]
         public void DatePicker_ShowCalendarWeekFalse_NoAdditionalColumn()
         {

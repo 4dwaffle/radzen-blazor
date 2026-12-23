@@ -1151,6 +1151,17 @@ namespace Radzen.Blazor
         private int GetCalendarMonth(DateTime date) => Culture.Calendar.GetMonth(date);
         private int GetCalendarDayOfMonth(DateTime date) => Culture.Calendar.GetDayOfMonth(date);
 
+        private int GetCalendarWeek(DateTime weekStart)
+        {
+            var format = Culture.DateTimeFormat;
+
+            // With FirstFourDayWeek a week belongs to the year of its fourth day. GetWeekOfYear returns 53
+            // for the last days of December even when their week is week 1 of the next year.
+            var date = format.CalendarWeekRule == CalendarWeekRule.FirstFourDayWeek ? weekStart.AddDays(3) : weekStart;
+
+            return Culture.Calendar.GetWeekOfYear(date, format.CalendarWeekRule, format.FirstDayOfWeek);
+        }
+
         private string FormatYear(int calendarYear)
         {
             var date = new DateTime(calendarYear, 1, 1, Culture.Calendar);
