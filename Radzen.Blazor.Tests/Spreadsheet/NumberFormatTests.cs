@@ -157,6 +157,17 @@ public class NumberFormatTests
         Assert.Equal("3:45 PM", NumberFormat.Apply("h:mm AM/PM", serial, CellDataType.Number));
     }
 
+    [Theory]
+    [InlineData("hh:mm dd/mm/yyyy", "14:07 05/03/2024")]
+    [InlineData("h:mm:ss m/d", "14:07:09 3/5")]
+    [InlineData("h:mm mmm", "14:07 Mar")]
+    [InlineData("yyyy-mm-dd hh:mm", "2024-03-05 14:07")]
+    [InlineData("mm:ss", "07:09")]
+    public void Format_DistinguishesMonthsFromMinutes(string format, string expected)
+    {
+        Assert.Equal(expected, NumberFormat.Apply(format, new DateTime(2024, 3, 5, 14, 7, 9), CellDataType.Date));
+    }
+
     [Fact]
     public void Format_Time24h()
     {
