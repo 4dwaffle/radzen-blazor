@@ -97,6 +97,12 @@ class IndexFunction : FormulaFunction
             return CellData.FromError(CellError.Value);
         }
 
+        // The row index is optional for a single row, so a lone index selects the column
+        if (col is null && logicalRows == 1)
+        {
+            (row, col) = (1, row);
+        }
+
         // Default missing index to 1 (first row/column) to align with common use
         var rIndex = row ?? 1;
         var cIndex = col ?? 1;
