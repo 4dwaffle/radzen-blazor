@@ -365,10 +365,6 @@ static class XlsxReader
             var fontId = cellXfs[i].Attribute("fontId")?.Value;
             var fillId = cellXfs[i].Attribute("fillId")?.Value;
             var borderId = cellXfs[i].Attribute("borderId")?.Value;
-            var applyFont = cellXfs[i].Attribute("applyFont")?.Value;
-            var applyFill = cellXfs[i].Attribute("applyFill")?.Value;
-            var applyBorder = cellXfs[i].Attribute("applyBorder")?.Value;
-            var applyAlignment = cellXfs[i].Attribute("applyAlignment")?.Value;
             var numFmtIdAttr = cellXfs[i].Attribute("numFmtId")?.Value;
             var numFmtId = numFmtIdAttr is not null ? int.Parse(numFmtIdAttr, CultureInfo.InvariantCulture) : 0;
             var quotePrefix = cellXfs[i].Attribute("quotePrefix")?.Value == "1";
@@ -379,16 +375,15 @@ static class XlsxReader
                 var fillIdValue = int.Parse(fillId, CultureInfo.InvariantCulture);
                 var borderIdValue = borderId is not null ? int.Parse(borderId, CultureInfo.InvariantCulture) : 0;
 
-                var (textAlign, verticalAlign, wrapText) = ParseAlignment(cellXfs[i], stylesNs, applyAlignment);
+                var (textAlign, verticalAlign, wrapText) = ParseAlignment(cellXfs[i], stylesNs);
+                var (locked, formulaHidden) = ParseProtection(cellXfs[i], stylesNs);
 
-                var applyProtection = cellXfs[i].Attribute("applyProtection")?.Value;
-                var (locked, formulaHidden) = ParseProtection(cellXfs[i], stylesNs, applyProtection);
-
-                if (applyFont == "1" && fontStyles.ContainsKey(fontIdValue) ||
-                    applyFill == "1" && fillColors.ContainsKey(fillIdValue) ||
-                    applyBorder == "1" && borderStyles.ContainsKey(borderIdValue) ||
-                    applyAlignment == "1" ||
-                    applyProtection == "1" ||
+                // Like Excel, use the ids and child elements whatever the optional apply* attributes say
+                if (fontIdValue > 0 && fontStyles.ContainsKey(fontIdValue) ||
+                    fillColors.ContainsKey(fillIdValue) ||
+                    borderStyles.ContainsKey(borderIdValue) ||
+                    textAlign is not null || verticalAlign is not null || wrapText ||
+                    locked is not null || formulaHidden is not null ||
                     numFmtId > 0 ||
                     quotePrefix)
                 {
@@ -398,66 +393,60 @@ static class XlsxReader
         }
     }
 
-    private static (TextAlign? TextAlign, VerticalAlign? VerticalAlign, bool WrapText) ParseAlignment(XElement cellXf, XNamespace stylesNs, string? applyAlignment)
+    private static (TextAlign? TextAlign, VerticalAlign? VerticalAlign, bool WrapText) ParseAlignment(XElement cellXf, XNamespace stylesNs)
     {
         TextAlign? textAlign = null;
         VerticalAlign? verticalAlign = null;
         var wrapText = false;
 
-        if (applyAlignment == "1")
+        var alignment = cellXf.Element(stylesNs + "alignment");
+        if (alignment is not null)
         {
-            var alignment = cellXf.Element(stylesNs + "alignment");
-            if (alignment is not null)
+            var horizontal = alignment.Attribute("horizontal")?.Value;
+            if (horizontal is not null)
             {
-                var horizontal = alignment.Attribute("horizontal")?.Value;
-                if (horizontal is not null)
+                textAlign = horizontal switch
                 {
-                    textAlign = horizontal switch
-                    {
-                        "center" => TextAlign.Center,
-                        "right" => TextAlign.Right,
-                        "justify" => TextAlign.Justify,
-                        _ => TextAlign.Left
-                    };
-                }
-                var vertical = alignment.Attribute("vertical")?.Value;
-                if (vertical is not null)
-                {
-                    verticalAlign = vertical switch
-                    {
-                        "center" => VerticalAlign.Middle,
-                        "bottom" => VerticalAlign.Bottom,
-                        _ => VerticalAlign.Top
-                    };
-                }
-                wrapText = alignment.Attribute("wrapText")?.Value == "1";
+                    "center" => TextAlign.Center,
+                    "right" => TextAlign.Right,
+                    "justify" => TextAlign.Justify,
+                    _ => TextAlign.Left
+                };
             }
+            var vertical = alignment.Attribute("vertical")?.Value;
+            if (vertical is not null)
+            {
+                verticalAlign = vertical switch
+                {
+                    "center" => VerticalAlign.Middle,
+                    "bottom" => VerticalAlign.Bottom,
+                    _ => VerticalAlign.Top
+                };
+            }
+            wrapText = alignment.Attribute("wrapText")?.Value == "1";
         }
 
         return (textAlign, verticalAlign, wrapText);
     }
 
-    private static (bool? Locked, bool? FormulaHidden) ParseProtection(XElement cellXf, XNamespace stylesNs, string? applyProtection)
+    private static (bool? Locked, bool? FormulaHidden) ParseProtection(XElement cellXf, XNamespace stylesNs)
     {
         bool? locked = null;
         bool? formulaHidden = null;
 
-        if (applyProtection == "1")
+        var protection = cellXf.Element(stylesNs + "protection");
+        if (protection is not null)
         {
-            var protection = cellXf.Element(stylesNs + "protection");
-            if (protection is not null)
+            var lockedAttr = protection.Attribute("locked")?.Value;
+            if (lockedAttr is not null)
             {
-                var lockedAttr = protection.Attribute("locked")?.Value;
-                if (lockedAttr is not null)
-                {
-                    locked = lockedAttr != "0";
-                }
+                locked = lockedAttr != "0";
+            }
 
-                var hiddenAttr = protection.Attribute("hidden")?.Value;
-                if (hiddenAttr is not null)
-                {
-                    formulaHidden = hiddenAttr == "1";
-                }
+            var hiddenAttr = protection.Attribute("hidden")?.Value;
+            if (hiddenAttr is not null)
+            {
+                formulaHidden = hiddenAttr == "1";
             }
         }
 
