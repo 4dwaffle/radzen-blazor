@@ -164,6 +164,19 @@ public class NumberFormatTests
         Assert.Equal("15:45:30", NumberFormat.Apply("h:mm:ss", serial, CellDataType.Number));
     }
 
+    [Theory]
+    [InlineData("dd.mm.yyyy", "19.03.2026")]
+    [InlineData("dddd, mmmm d, yyyy", "Thursday, March 19, 2026")]
+    [InlineData("yyyy (mmm)", "2026 (Mar)")]
+    [InlineData("yyyy-mm-ddThh:mm:ss", "2026-03-19T15:05:30")]
+    [InlineData("hh:mm AM/PM", "03:05 PM")]
+    [InlineData("h:mm AM/PM", "3:05 PM")]
+    [InlineData("mm:ss.0", "05:30")]
+    public void Format_DateKeepsSeparatorsAndLeadingZeros(string format, string expected)
+    {
+        Assert.Equal(expected, NumberFormat.Apply(format, new DateTime(2026, 3, 19, 15, 5, 30), CellDataType.Date));
+    }
+
     // Section handling tests
 
     [Fact]

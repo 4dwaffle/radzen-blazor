@@ -366,7 +366,9 @@ public static class NumberFormat
             var token = tokens[i];
             switch (token.Type)
             {
-                case TokenType.Literal:
+                case TokenType.Literal or TokenType.Comma or TokenType.OpenParen or TokenType.CloseParen:
+                // A decimal point before zeros starts fractional seconds, which are not rendered
+                case TokenType.Decimal when i + 1 == tokens.Count || tokens[i + 1].Type != TokenType.Zero:
                     sb.Append(token.Text);
                     break;
                 case TokenType.Year:
@@ -403,7 +405,7 @@ public static class NumberFormat
                         {
                             h = 12;
                         }
-                        sb.Append(h.ToString(CultureInfo.InvariantCulture));
+                        sb.Append(h.ToString(token.Text.Length >= 2 ? "00" : "0", CultureInfo.InvariantCulture));
                     }
                     else
                     {

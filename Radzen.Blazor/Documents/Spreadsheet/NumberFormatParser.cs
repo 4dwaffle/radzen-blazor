@@ -464,8 +464,8 @@ static class NumberFormatParser
                 continue;
             }
 
-            // Separators (: / - space) as literals
-            if (c is ':' or '/' or '-' or ' ')
+            // Separators (: / - space and the T of ISO 8601) as literals
+            if (c is ':' or '/' or '-' or ' ' or 'T')
             {
                 tokens.Add(new FormatToken(TokenType.Literal, c.ToString()));
                 i++;
