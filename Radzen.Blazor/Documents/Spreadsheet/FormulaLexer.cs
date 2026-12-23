@@ -536,6 +536,13 @@ internal class FormulaLexer(string expression, bool strict = true)
                     break;
                 case '"':
                     Advance(1);
+                    if (Peek() == '"')
+                    {
+                        // A doubled quote is a literal quote
+                        buffer.Append('"');
+                        Advance(1);
+                        break;
+                    }
                     return new FormulaToken(FormulaTokenType.StringLiteral, buffer.ToString());
                 default:
                     buffer.Append(ch);

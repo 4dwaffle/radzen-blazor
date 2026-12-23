@@ -9,6 +9,18 @@ public class FormulaEvaluationTests
 {
     readonly Worksheet sheet = new(5, 5);
 
+    [Theory]
+    [InlineData("=\"He said \"\"hi\"\"\"", "He said \"hi\"")]
+    [InlineData("=\"\"\"\"", "\"")]
+    [InlineData("=SUBSTITUTE(\"a\"\"b\",\"\"\"\",\"x\")", "axb")]
+    [InlineData("=SUBSTITUTE(\"ab\",\"b\",\"\")", "a")]
+    public void ShouldTreatDoubledQuoteInStringAsLiteralQuote(string formula, string expected)
+    {
+        sheet.Cells["A1"].Formula = formula;
+
+        Assert.Equal(expected, sheet.Cells["A1"].Value);
+    }
+
     [Fact]
     public void ShouldEvaluateFormulaAfterSettingIt()
     {

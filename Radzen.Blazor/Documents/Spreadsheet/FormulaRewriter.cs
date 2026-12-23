@@ -36,7 +36,10 @@ internal class FormulaRewriter : FormulaSyntaxNodeVisitorBase
     public override void VisitStringLiteral(StringLiteralSyntaxNode stringLiteralSyntaxNode)
     {
         builder.Append('"');
-        builder.Append(stringLiteralSyntaxNode.Token.Value);
+        // The lexer unescapes these two, so escape them again
+        builder.Append(stringLiteralSyntaxNode.Token.Value?
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\"", "\"\"", StringComparison.Ordinal));
         builder.Append('"');
     }
 

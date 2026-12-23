@@ -46,6 +46,22 @@ public class InsertRowColumnTests
         Assert.Equal(11d, sheet.Cells[2, 1].Value);
     }
 
+    [Theory]
+    [InlineData("=IF(A2=1,\"say \"\"hi\"\"\",0)", "=IF(A3=1,\"say \"\"hi\"\"\",0)", "say \"hi\"")]
+    [InlineData("=IF(A2=1,\"C:\\\\temp\",0)", "=IF(A3=1,\"C:\\\\temp\",0)", "C:\\temp")]
+    public void InsertRow_KeepsEscapesInStrings(string formula, string expectedFormula, string expectedValue)
+    {
+        var sheet = new Worksheet(5, 5);
+
+        sheet.Cells[1, 0].Value = 1;   // A2
+        sheet.Cells[1, 1].Formula = formula; // B2
+
+        sheet.InsertRow(1, 1);
+
+        Assert.Equal(expectedFormula, sheet.Cells[2, 1].Formula);
+        Assert.Equal(expectedValue, sheet.Cells[2, 1].Value);
+    }
+
     [Fact]
     public void InsertRow_IncreasesRowCount()
     {
