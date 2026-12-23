@@ -37,6 +37,6 @@ class FloorFunction : FormulaFunction
         }
 
         // Rounds toward zero to the nearest multiple of significance (down for positives).
-        return CellData.FromNumber(Math.Floor(number / significance) * significance);
+        return CellData.FromNumber(SignificantDigits.Round(Math.Floor(SignificantDigits.Round(number / significance)) * significance));
     }
 }
