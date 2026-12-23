@@ -487,7 +487,8 @@ public class NotEqualToCriterion : FilterCriterionLeaf
     {
         if (value is null || Value is null)
         {
-            return false;
+            // Without a value to compare with, the criterion means "is not empty"
+            return value is not null;
         }
 
         if (Equals(value, Value))

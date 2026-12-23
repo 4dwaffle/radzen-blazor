@@ -9,6 +9,20 @@ public class FilteringTests
     private readonly Worksheet sheet = new(10, 10);
 
     [Fact]
+    public void Should_HideOnlyEmptyCells_WhenNotEqualToNull()
+    {
+        sheet.Cells[0, 0].Value = "Header";
+        sheet.Cells[1, 0].Value = "A";
+        sheet.Cells[3, 0].Value = "B";
+
+        sheet.AddFilter(new SheetFilter(new NotEqualToCriterion { Column = 0, Value = null }, RangeRef.Parse("A1:A4")));
+
+        Assert.False(sheet.Rows.IsHidden(1));
+        Assert.True(sheet.Rows.IsHidden(2));
+        Assert.False(sheet.Rows.IsHidden(3));
+    }
+
+    [Fact]
     public void Should_FilterEqualToCriterion()
     {
         sheet.Cells[0, 0].Value = "Header"; // Header row (should not be filtered)
