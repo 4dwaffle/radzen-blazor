@@ -350,12 +350,6 @@ public static class NumberFormat
         else
         {
             dt = number.ToDate();
-            // Preserve fractional day as time
-            var fractional = number - Math.Truncate(number);
-            if (fractional > 0)
-            {
-                dt = dt.Date.AddDays(fractional);
-            }
         }
 
         var sb = StringBuilderCache.Acquire();

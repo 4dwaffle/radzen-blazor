@@ -56,17 +56,20 @@ static class TypeExtensions
     {
         if (number >= 61) // Mar 1, 1900 onward (after phantom Feb 29)
         {
-            return Epoch.AddDays(number - 2);
+            return FromDays(number - 2);
         }
 
         if (number >= 1) // Jan 1, 1900 through Feb 28, 1900
         {
-            return Epoch.AddDays(number - 1);
+            return FromDays(number - 1);
         }
 
         // Serials < 1 are pure time values; preserve fractional part
-        return Epoch.AddDays(number);
+        return FromDays(number);
     }
+
+    // A serial such as 45000.34722222222 (8:20) is slightly below the exact time, which would show as 8:19:59
+    private static DateTime FromDays(double days) => Epoch.AddMilliseconds(Math.Round(days * 86_400_000d));
 
     public static bool IsNullable(this Type type) => Nullable.GetUnderlyingType(type) is not null;
 
