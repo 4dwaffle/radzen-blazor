@@ -136,6 +136,12 @@ namespace Radzen.Blazor
 
             items = Data.Cast<object>().ToList();
 
+            if (items.Count == 0)
+            {
+                items = null;
+                return;
+            }
+
             xCategories = items.Select(i => PropertyAccess.GetValue(i, XProperty)?.ToString() ?? "").Distinct().ToList();
             yCategories = items.Select(i => PropertyAccess.GetValue(i, YProperty)?.ToString() ?? "").Distinct().ToList();
 

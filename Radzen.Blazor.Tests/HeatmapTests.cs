@@ -8,6 +8,35 @@ namespace Radzen.Blazor.Tests
 {
     public class HeatmapTests
     {
+        class Cell
+        {
+            public string X { get; set; }
+            public string Y { get; set; }
+            public double Value { get; set; }
+        }
+
+        [Fact]
+        public void Heatmap_RendersEmptyData()
+        {
+            using var ctx = CreateChartContext();
+
+            var component = ctx.RenderComponent<RadzenHeatmap>(parameters =>
+            {
+                parameters.Add(p => p.Data, new List<Cell>());
+                parameters.Add(p => p.XProperty, nameof(Cell.X));
+                parameters.Add(p => p.YProperty, nameof(Cell.Y));
+                parameters.Add(p => p.ValueProperty, nameof(Cell.Value));
+            });
+
+            Assert.Contains("rz-heatmap", component.Markup);
+
+            component.SetParametersAndRender(parameters => parameters.Add(p => p.Data, new List<Cell> { new() { X = "Monday", Y = "Morning", Value = 1 } }));
+            Assert.Contains("Monday", component.Markup);
+
+            component.SetParametersAndRender(parameters => parameters.Add(p => p.Data, new List<Cell>()));
+            Assert.DoesNotContain("Monday", component.Markup);
+        }
+
         [Fact]
         public void Heatmap_Renders_WithClassName()
         {
