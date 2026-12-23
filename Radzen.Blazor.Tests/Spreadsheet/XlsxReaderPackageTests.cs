@@ -47,6 +47,37 @@ public class XlsxReaderPackageTests
         stream.Write(bytes, 0, bytes.Length);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("applyFont=\"0\" applyFill=\"0\" applyBorder=\"0\" applyAlignment=\"0\"")]
+    [InlineData("applyFont=\"1\" applyFill=\"1\" applyBorder=\"1\" applyAlignment=\"1\"")]
+    public void Load_StyleIsReadWhateverTheApplyAttributesSay(string attributes)
+    {
+        using var ms = CreatePackage("worksheets/sheet1.xml", "xl/worksheets/sheet1.xml", "<row r=\"1\"><c r=\"A1\" s=\"1\"><v>1</v></c></row>");
+
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            Add(archive, "xl/styles.xml", $"""
+                <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                  <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>
+                  <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFF0000"/></patternFill></fill></fills>
+                  <borders count="1"><border/></borders>
+                  <cellXfs count="2">
+                    <xf numFmtId="0" fontId="0" fillId="0" borderId="0"/>
+                    <xf numFmtId="0" fontId="1" fillId="2" borderId="0" {attributes}><alignment horizontal="center"/></xf>
+                  </cellXfs>
+                </styleSheet>
+                """);
+        }
+
+        ms.Position = 0;
+        var format = Workbook.LoadFromStream(ms).Sheets[0].Cells[0, 0].Format;
+
+        Assert.True(format.Bold);
+        Assert.NotNull(format.BackgroundColor);
+        Assert.Equal(TextAlign.Center, format.TextAlign);
+    }
+
     private static readonly XNamespace RelationshipsNs = "http://schemas.openxmlformats.org/package/2006/relationships";
 
     private static MemoryStream SaveWithTable()
