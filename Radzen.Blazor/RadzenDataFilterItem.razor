@@ -194,6 +194,7 @@ else if (Filter != null)
         }
         Filter.FilterValue = null;
 
+        Filter.FilterProperty = property.FilterProperty;
         Filter.Type = property.FilterPropertyType;
 
         var defaultOperator = typeof(System.Collections.IEnumerable).IsAssignableFrom(property.FilterPropertyType) ? FilterOperator.Contains : default(FilterOperator);
