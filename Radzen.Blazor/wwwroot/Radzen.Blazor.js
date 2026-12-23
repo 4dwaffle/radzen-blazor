@@ -4050,10 +4050,9 @@ window.Radzen = {
         }
     }, 500);
 
+    // closePopupOrDialog checks closeDialogOnEsc of the topmost dialog
     document.removeEventListener('keydown', Radzen.closePopupOrDialog);
-    if (options.closeDialogOnEsc) {
-        document.addEventListener('keydown', Radzen.closePopupOrDialog);
-    }
+    document.addEventListener('keydown', Radzen.closePopupOrDialog);
   },
   closeDialog: function () {
     var resizers = (Radzen.dialogResizers || []).slice();
