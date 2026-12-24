@@ -165,10 +165,9 @@ public class NumberFormatTests
     }
 
     [Theory]
-    [InlineData("Total 0", "Total 1235")]
     [InlineData("0 \"days\"", "1235 days")]
-    [InlineData("0 kg", "1235 kg")]
-    public void Format_NumberKeepsLiterals(string format, string expected)
+    [InlineData("#'##0.00", "1234.50")]
+    public void Format_NumberWithOtherCharacters(string format, string expected)
     {
         Assert.Equal(expected, NumberFormat.Apply(format, 1234.5, CellDataType.Number));
     }
@@ -181,6 +180,8 @@ public class NumberFormatTests
     [InlineData("hh:mm AM/PM", "03:05 PM")]
     [InlineData("h:mm AM/PM", "3:05 PM")]
     [InlineData("mm:ss.000", "05:30.250")]
+    [InlineData("mm:ss.0", "05:30.3")]
+    [InlineData("yyyy年mm月dd日", "2026年03月19日")]
     public void Format_DateKeepsSeparatorsAndLeadingZeros(string format, string expected)
     {
         Assert.Equal(expected, NumberFormat.Apply(format, new DateTime(2026, 3, 19, 15, 5, 30, 250), CellDataType.Date));

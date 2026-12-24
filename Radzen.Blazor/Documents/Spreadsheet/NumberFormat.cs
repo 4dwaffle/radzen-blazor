@@ -168,7 +168,7 @@ public static class NumberFormat
             }
 
             // The character after these is never a date token
-            if (c is '\\' or '_' or '*')
+            if (!inLiteral && c is ('\\' or '_' or '*'))
             {
                 escaped = true;
                 continue;
@@ -364,14 +364,21 @@ public static class NumberFormat
 
         for (var i = 0; i < tokens.Count; i++)
         {
+            if (IsSecondFraction(tokens, i))
+            {
+                dt = RoundSecondFraction(dt, tokens[i].Text.Length);
+            }
+        }
+
+        for (var i = 0; i < tokens.Count; i++)
+        {
             var token = tokens[i];
             switch (token.Type)
             {
-                case TokenType.Literal or TokenType.Decimal or TokenType.Comma or TokenType.OpenParen or TokenType.CloseParen:
+                case TokenType.Literal or TokenType.Other or TokenType.Decimal or TokenType.Comma or TokenType.OpenParen or TokenType.CloseParen:
                     sb.Append(token.Text);
                     break;
-                case TokenType.Zero when i > 0 && tokens[i - 1].Type == TokenType.Decimal:
-                    // Zeros after a decimal point are fractions of a second
+                case TokenType.Zero when IsSecondFraction(tokens, i):
                     sb.Append(dt.ToString("fffffff", CultureInfo.InvariantCulture).AsSpan(0, Math.Min(token.Text.Length, 7)));
                     break;
                 case TokenType.Underscore:
@@ -442,6 +449,18 @@ public static class NumberFormat
         }
 
         return StringBuilderCache.GetStringAndRelease(sb);
+    }
+
+    // Zeros after a decimal point in a date format are fractions of a second
+    private static bool IsSecondFraction(List<FormatToken> tokens, int index)
+        => index > 0 && tokens[index].Type == TokenType.Zero && tokens[index - 1].Type == TokenType.Decimal;
+
+    private static DateTime RoundSecondFraction(DateTime date, int digits)
+    {
+        var unit = (long)Math.Pow(10, Math.Max(0, 7 - digits));
+        var ticks = (date.Ticks + unit / 2) / unit * unit;
+
+        return ticks > DateTime.MaxValue.Ticks ? date : new DateTime(ticks);
     }
 
     private static string FormatNumber(FormatSection section, double value, CultureInfo culture)
