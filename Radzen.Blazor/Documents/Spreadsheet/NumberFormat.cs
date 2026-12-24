@@ -168,7 +168,7 @@ public static class NumberFormat
             }
 
             // The character after these is never a date token
-            if (!inLiteral && c is ('\\' or '_' or '*'))
+            if (!inLiteral && !inBracket && c is ('\\' or '_' or '*'))
             {
                 escaped = true;
                 continue;
@@ -362,12 +362,19 @@ public static class NumberFormat
         var sb = StringBuilderCache.Acquire();
         var tokens = section.Tokens;
 
+        var fractionDigits = 0;
+
         for (var i = 0; i < tokens.Count; i++)
         {
             if (IsSecondFraction(tokens, i))
             {
-                dt = RoundSecondFraction(dt, tokens[i].Text.Length);
+                fractionDigits = Math.Max(fractionDigits, tokens[i].Text.Length);
             }
+        }
+
+        if (fractionDigits > 0)
+        {
+            dt = RoundSecondFraction(dt, fractionDigits);
         }
 
         for (var i = 0; i < tokens.Count; i++)
@@ -375,6 +382,9 @@ public static class NumberFormat
             var token = tokens[i];
             switch (token.Type)
             {
+                case TokenType.Decimal when i + 1 < tokens.Count && IsSecondFraction(tokens, i + 1):
+                    sb.Append(culture.NumberFormat.NumberDecimalSeparator);
+                    break;
                 case TokenType.Literal or TokenType.Other or TokenType.Decimal or TokenType.Comma or TokenType.OpenParen or TokenType.CloseParen:
                     sb.Append(token.Text);
                     break;

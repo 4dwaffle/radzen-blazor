@@ -65,6 +65,7 @@ public class TextFunctionTests
     [InlineData(1000000000d, "0.00;yyyy", "1000000000.00")]
     [InlineData(0.5, "0.00_m", "0.50_m")]
     [InlineData(45356d, "\"Due_\"yyyy-mm-dd", "Due_2024-03-05")]
+    [InlineData(45356d, "[$x_]yyyy-mm-dd", "2024-03-05")]
     [InlineData(45356d, "yyyy-mm-dd", "2024-03-05")]
     [InlineData("2024-03-05", "mmm", "Mar")]
     [InlineData("14:30", "h:mm", "14:30")]

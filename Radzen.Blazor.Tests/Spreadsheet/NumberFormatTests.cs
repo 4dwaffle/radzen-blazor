@@ -179,12 +179,21 @@ public class NumberFormatTests
     [InlineData("yyyy-mm-ddThh:mm:ss", "2026-03-19T15:05:30")]
     [InlineData("hh:mm AM/PM", "03:05 PM")]
     [InlineData("h:mm AM/PM", "3:05 PM")]
-    [InlineData("mm:ss.000", "05:30.250")]
+    [InlineData("mm:ss.000", "05:30.260")]
     [InlineData("mm:ss.0", "05:30.3")]
+    [InlineData("ss.000 ss.0", "30.260 30.2")]
     [InlineData("yyyy年mm月dd日", "2026年03月19日")]
     public void Format_DateKeepsSeparatorsAndLeadingZeros(string format, string expected)
     {
-        Assert.Equal(expected, NumberFormat.Apply(format, new DateTime(2026, 3, 19, 15, 5, 30, 250), CellDataType.Date));
+        Assert.Equal(expected, NumberFormat.Apply(format, new DateTime(2026, 3, 19, 15, 5, 30, 260), CellDataType.Date));
+    }
+
+    [Fact]
+    public void Format_SecondFractionUsesDecimalSeparatorOfCulture()
+    {
+        var value = new DateTime(2026, 3, 19, 15, 5, 30, 260);
+
+        Assert.Equal("19.03.2026 05:30,260", NumberFormat.Apply("dd.mm.yyyy mm:ss.000", value, CellDataType.Date, System.Globalization.CultureInfo.GetCultureInfo("de-DE")));
     }
 
     // Section handling tests
