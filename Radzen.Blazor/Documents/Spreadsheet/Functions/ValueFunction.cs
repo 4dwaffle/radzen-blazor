@@ -2,7 +2,6 @@
 
 using System;
 using System.Globalization;
-using System.Text;
 
 namespace Radzen.Documents.Spreadsheet;
 
@@ -42,49 +41,141 @@ class ValueFunction : FormulaFunction
         // If boolean, Excel VALUE("TRUE") is #VALUE!; only text date/time/number formats allowed
         var s = arg.GetValueOrDefault<string?>() ?? string.Empty;
 
-        // Try numeric (allow currency/grouping). Invariant parsing does not accept '$', so sanitize.
-        if (double.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var num))
+        if (TryParseNumber(s, out var num) || TryParseTime(s, out num))
         {
             return CellData.FromNumber(num);
         }
 
-        if (TimeSpan.TryParse(s, CultureInfo.InvariantCulture, out var ts))
+        if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.NoCurrentDateDefault, out var dt2))
         {
-            // Excel stores times as fraction of a day. Round to 15 decimals to stabilize binary representation.
-            var fraction = Math.Round(ts.TotalDays, 15, MidpointRounding.AwayFromZero);
-            return CellData.FromNumber(fraction);
-        }
-
-        if (DateTime.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt2))
-        {
-            return CellData.FromNumber(dt2.ToNumber());
-        }
-
-        var sb = StringBuilderCache.Acquire(s.Length);
-
-        foreach (var c in s)
-        {
-            if (char.IsNumber(c) || c == '.' || c == '-' || c == '+' || c == '(' || c == ')')
+            if (dt2.Year > 1)
             {
-                sb.Append(c);
+                return CellData.FromNumber(dt2.ToNumber());
+            }
+
+            // Without a date the text is a time, which is a fraction of a day. A time with an offset would depend on the local time zone.
+            if (dt2.Kind == DateTimeKind.Unspecified)
+            {
+                return CellData.FromNumber(dt2.TimeOfDay.TotalDays);
             }
         }
 
-        var sanitized = StringBuilderCache.GetStringAndRelease(sb);
-
-        var isNegativeParen = sanitized.Length >= 2 && sanitized[0] == '(' && sanitized[^1] == ')';
-
-        if (isNegativeParen)
-        {
-            sanitized = sanitized[1..^1];
-        }
-
-        if (double.TryParse(sanitized, NumberStyles.Number | NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out num))
-        {
-            return CellData.FromNumber(isNegativeParen ? -num : num);
-        }
-
-
         return CellData.FromError(CellError.Value);
     }
+
+    // Reads a number with an optional sign or parentheses, currency symbol and percent sign around it
+    private static bool TryParseNumber(string text, out double number)
+    {
+        number = 0;
+
+        var digits = text.AsSpan().Trim();
+        var hasCurrency = false;
+        var hasSign = false;
+        var isNegative = false;
+        var isOpen = false;
+
+        while (digits.Length > 0 && !char.IsAsciiDigit(digits[0]) && digits[0] != '.')
+        {
+            var c = digits[0];
+
+            if (IsCurrencySymbol(c) && !hasCurrency)
+            {
+                hasCurrency = true;
+            }
+            else if (c is '-' or '+' or '(' && !hasSign)
+            {
+                hasSign = true;
+                isNegative = c != '+';
+                isOpen = c == '(';
+            }
+            else
+            {
+                return false;
+            }
+
+            digits = digits[1..].TrimStart();
+        }
+
+        var isPercent = false;
+
+        while (digits.Length > 0 && !char.IsAsciiDigit(digits[^1]) && digits[^1] != '.')
+        {
+            var c = digits[^1];
+
+            if (IsCurrencySymbol(c) && !hasCurrency)
+            {
+                hasCurrency = true;
+            }
+            else if (c == '%' && !isPercent)
+            {
+                isPercent = true;
+            }
+            else if (c == ')' && isOpen)
+            {
+                isOpen = false;
+            }
+            else
+            {
+                return false;
+            }
+
+            digits = digits[..^1].TrimEnd();
+        }
+
+        if (isOpen || !HasValidGroups(digits) || !double.TryParse(digits, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands | NumberStyles.AllowExponent,
+            CultureInfo.InvariantCulture, out number) || !double.IsFinite(number))
+        {
+            return false;
+        }
+
+        if (isPercent)
+        {
+            // Keep 15 significant digits as Excel does, because 12.3 / 100 is 0.12300000000000001
+            number = double.Parse((number / 100).ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
+
+        if (isNegative)
+        {
+            number = -number;
+        }
+
+        return true;
+    }
+
+    // .NET ignores the position of group separators and reads 12,34 as 1234
+    private static bool HasValidGroups(ReadOnlySpan<char> digits)
+    {
+        for (var i = 0; i < digits.Length; i++)
+        {
+            if (digits[i] == ',' && (i + 3 >= digits.Length || digits.Slice(i + 1, 3).ContainsAnyExceptInRange('0', '9')))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // Reads h:mm and h:mm:ss. The hours can exceed a day.
+    private static bool TryParseTime(string text, out double days)
+    {
+        days = 0;
+
+        var parts = text.Trim().Split(':');
+        var seconds = 0d;
+
+        if (parts.Length is not (2 or 3) ||
+            !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var hours) ||
+            !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var minutes) || minutes >= 60 ||
+            parts.Length == 3 && (!double.TryParse(parts[2], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out seconds) || seconds >= 60))
+        {
+            return false;
+        }
+
+        days = (hours * 3600d + minutes * 60 + seconds) / 86400;
+
+        return true;
+    }
+
+    private static bool IsCurrencySymbol(char c) => char.GetUnicodeCategory(c) == UnicodeCategory.CurrencySymbol;
 }
