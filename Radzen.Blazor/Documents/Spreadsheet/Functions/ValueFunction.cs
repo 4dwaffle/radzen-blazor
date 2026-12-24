@@ -122,7 +122,7 @@ class ValueFunction : FormulaFunction
             digits = digits[..^1].TrimEnd();
         }
 
-        if (isOpen || !double.TryParse(digits, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands | NumberStyles.AllowExponent,
+        if (isOpen || !HasValidGroups(digits) || !double.TryParse(digits, NumberStyles.AllowDecimalPoint | NumberStyles.AllowThousands | NumberStyles.AllowExponent,
             CultureInfo.InvariantCulture, out number) || !double.IsFinite(number))
         {
             return false;
@@ -137,6 +137,20 @@ class ValueFunction : FormulaFunction
         if (isNegative)
         {
             number = -number;
+        }
+
+        return true;
+    }
+
+    // .NET ignores the position of group separators and reads 12,34 as 1234
+    private static bool HasValidGroups(ReadOnlySpan<char> digits)
+    {
+        for (var i = 0; i < digits.Length; i++)
+        {
+            if (digits[i] == ',' && (i + 3 >= digits.Length || digits.Slice(i + 1, 3).ContainsAnyExceptInRange('0', '9')))
+            {
+                return false;
+            }
         }
 
         return true;
