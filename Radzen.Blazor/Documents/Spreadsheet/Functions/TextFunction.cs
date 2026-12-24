@@ -43,8 +43,7 @@ class TextFunction : FormulaFunction
 
         if (NumberFormat.IsDateFormat(format))
         {
-            var text = NumberFormat.Apply(format, GetDateTimeFromValue(valueArg), CellDataType.Date, CultureInfo.InvariantCulture);
-            return CellData.FromString(text ?? string.Empty);
+            return FormatDate(format, valueArg);
         }
 
         if (!TryCoerceToDouble(valueArg, out var number))
@@ -54,6 +53,27 @@ class TextFunction : FormulaFunction
 
         // Scientific/percent/currency/zeros via .NET custom numeric format
         return CellData.FromString(number.ToString(format, CultureInfo.InvariantCulture));
+    }
+
+    private static CellData FormatDate(string format, CellData valueArg)
+    {
+        string? text;
+
+        // Keep numbers as they are, because their sign selects the section of the format
+        if (valueArg.Type != CellDataType.Date && TryCoerceToDouble(valueArg, out var number))
+        {
+            text = NumberFormat.Apply(format, number, CellDataType.Number, CultureInfo.InvariantCulture);
+        }
+        else if (valueArg.TryCoerceToDate(out var date))
+        {
+            text = NumberFormat.Apply(format, date, CellDataType.Date, CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            return CellData.FromError(CellError.Value);
+        }
+
+        return CellData.FromString(text ?? string.Empty);
     }
 
     private static bool TryCoerceToDouble(CellData valueArg, out double number)
@@ -76,23 +96,5 @@ class TextFunction : FormulaFunction
         }
         number = 0;
         return false;
-    }
-
-    private static DateTime GetDateTimeFromValue(CellData valueArg)
-    {
-        if (valueArg.Type == CellDataType.Date)
-        {
-            return valueArg.GetValueOrDefault<DateTime>();
-        }
-        if (valueArg.Type == CellDataType.Number)
-        {
-            var serial = valueArg.GetValueOrDefault<double>();
-            return serial.ToDate();
-        }
-        if (valueArg.TryCoerceToNumber(out var n, allowBooleans: false, nonNumericTextAsZero: false))
-        {
-            return n.ToDate();
-        }
-        return new DateTime(1900, 1, 1);
     }
 }

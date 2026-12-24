@@ -464,8 +464,8 @@ static class NumberFormatParser
                 continue;
             }
 
-            // Separators (: / - space and the T of ISO 8601) as literals
-            if (c is ':' or '/' or '-' or ' ' or 'T')
+            // Separators (: / - space) as literals
+            if (c is ':' or '/' or '-' or ' ')
             {
                 tokens.Add(new FormatToken(TokenType.Literal, c.ToString()));
                 i++;
@@ -518,7 +518,19 @@ static class NumberFormatParser
                 continue;
             }
 
-            // Skip unknown
+            // Not rendered inside a longer format
+            if (string.Compare(section, i, "General", 0, 7, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                i += 7;
+                continue;
+            }
+
+            // Like Excel, show any other character as it is
+            if (c != '@')
+            {
+                tokens.Add(new FormatToken(TokenType.Literal, c.ToString()));
+            }
+
             i++;
         }
 

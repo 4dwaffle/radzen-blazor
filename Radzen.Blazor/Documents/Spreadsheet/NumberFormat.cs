@@ -167,7 +167,8 @@ public static class NumberFormat
                 continue;
             }
 
-            if (c == '\\')
+            // The character after these is never a date token
+            if (c is '\\' or '_' or '*')
             {
                 escaped = true;
                 continue;
@@ -366,10 +367,15 @@ public static class NumberFormat
             var token = tokens[i];
             switch (token.Type)
             {
-                case TokenType.Literal or TokenType.Comma or TokenType.OpenParen or TokenType.CloseParen:
-                // A decimal point before zeros starts fractional seconds, which are not rendered
-                case TokenType.Decimal when i + 1 == tokens.Count || tokens[i + 1].Type != TokenType.Zero:
+                case TokenType.Literal or TokenType.Decimal or TokenType.Comma or TokenType.OpenParen or TokenType.CloseParen:
                     sb.Append(token.Text);
+                    break;
+                case TokenType.Zero when i > 0 && tokens[i - 1].Type == TokenType.Decimal:
+                    // Zeros after a decimal point are fractions of a second
+                    sb.Append(dt.ToString("fffffff", CultureInfo.InvariantCulture).AsSpan(0, Math.Min(token.Text.Length, 7)));
+                    break;
+                case TokenType.Underscore:
+                    sb.Append(' ');
                     break;
                 case TokenType.Year:
                     sb.Append(token.Text.Length switch
